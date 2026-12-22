@@ -7,7 +7,6 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
-	"github.com/riyadennis/identity-server/app/proto/identity"
 	"github.com/riyadennis/ingestion-service/business"
 	"github.com/sirupsen/logrus"
 )
@@ -24,7 +23,7 @@ const (
 )
 
 // LoadRESTEndpoints adds REST endpoints to the router
-func LoadRESTEndpoints(logger *logrus.Logger, bu *business.BucketUpload, client identity.IdentityClient) http.Handler {
+func LoadRESTEndpoints(logger *logrus.Logger, bu *business.BucketUpload, auth *business.Authenticator) http.Handler {
 	r := chi.NewRouter()
 	// wrap already initialised logger to Chi logger
 	r.Use(middleware.RequestLogger(&middleware.DefaultLogFormatter{Logger: logger}))
@@ -50,7 +49,7 @@ func LoadRESTEndpoints(logger *logrus.Logger, bu *business.BucketUpload, client 
 	r.Get(LivenessEndPoint, Liveness)
 	r.Get(ReadinessEndPoint, Ready)
 
-	r.Post(UploadEndpoint, NewUploader(logger, bu, client).Upload)
+	r.Post(UploadEndpoint, NewUploader(logger, bu, auth).Upload)
 
 	return r
 }

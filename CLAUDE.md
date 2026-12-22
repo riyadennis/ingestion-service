@@ -21,6 +21,13 @@ mise run dev     # bring up MinIO + both servers via process-compose
 mise run test    # go test ./...
 mise run lint    # golangci-lint run
 
+make generate    # regenerate gqlgen code from graph/schema.graphqls
+make build       # go build ./...
+make test        # go test ./...
+make lint        # golangci-lint run
+make run-rest    # go run cmd/main.go rest-server
+make run-gql     # go run cmd/main.go gql-server
+
 go run cmd/main.go rest-server   # REST only (needs MinIO + identity running)
 go run cmd/main.go gql-server    # GraphQL only
 go test ./...                    # run all tests
@@ -46,11 +53,12 @@ Packages are layered; dependencies point downward. Respect this when adding code
 - `server/`     — REST HTTP server lifecycle (timeouts, graceful shutdown, port validation).
 - `graph/`      — GraphQL server lifecycle + gqlgen code. `schema.graphqls` is
                   the source of truth; `graph/generated/` and
-                  `graph/model/models_gen.go` are **generated** (`go run github.com/99designs/gqlgen generate`) — do not hand-edit.
+                  `graph/model/models_gen.go` are **generated** (`make generate`) — do not hand-edit.
 - `rest/`       — chi router, upload handler, k8s liveness/readiness probes.
 - `business/`   — transport-agnostic core: `FileUpload.Upload`, request parsing
                   (`HandleFormData`/`HandleBinaryData`), filename sanitization,
-                  auth middleware, and the identity gRPC client factory.
+                  the `Authenticator` identity module (`identity.go`), and the
+                  identity gRPC client factory (`gRPC.go`).
 - `storage/`    — thin MinIO config/client wrapper (works with MinIO, S3, GCS, R2).
 - `foundation/` — shared HTTP response + error envelope types.
 
@@ -72,15 +80,21 @@ interface, not on `*minio.Client`, in business/handler code.
 
 ## Authentication
 
-There is no local user store. `business.UsrIDFromToken` reads a
-`Bearer <token>` `Authorization` header and calls the external identity-server's
-`Me` RPC (gRPC, insecure transport) to resolve the `userID`. Configure the
-target with the `IDENTITY_URL` env var.
+There is no local user store. Auth is a single deep module,
+`business.Authenticator`, built once in `cmd/` from the identity gRPC client
+(`business.NewAuthenticator`) and threaded into both transports. Configure the
+identity-server target with the `IDENTITY_URL` env var.
 
-- REST wires this per-request inside the upload handler.
-- GraphQL enforces it globally via `business.NeedsAuthMiddleWare`, which stores
-  the userID in the request context under `business.UserIDContextKey`; resolvers
-  read it from there.
+- `Authenticator.CallerID(ctx, r)` reads the `Bearer <token>` `Authorization`
+  header and calls the external identity-server's `Me` RPC (gRPC, insecure
+  transport) to resolve a `business.UserID`. It rejects a missing/malformed
+  header and a nil/empty identity, so a returned `UserID` is always non-empty —
+  callers do not re-check.
+- REST calls `CallerID` per-request inside the upload handler.
+- GraphQL enforces auth globally via `Authenticator.NeedsAuthMiddleWare`, which
+  stores the `UserID` in the request context under an **unexported** key.
+  Resolvers read it back through `business.CallerIDFromContext(ctx)` (returns an
+  error if absent) — never a raw `context.Value` type assertion.
 
 ## Configuration (env vars)
 
@@ -102,7 +116,7 @@ All config is read from the environment (see `mise.local.toml` for local values)
 ## Conventions & gotchas
 
 - Never hand-edit generated gqlgen files (`graph/generated/*`,
-  `graph/model/models_gen.go`); change `schema.graphqls` and regenerate.
+  `graph/model/models_gen.go`); change `schema.graphqls` and run `make generate`.
 - `graph.Query.FetchFile` is declared in the schema but the resolver still
   `panic`s with "not implemented" — it is a stub.
 - Add new allowed upload types to `business.AllowedTypes` **and** the

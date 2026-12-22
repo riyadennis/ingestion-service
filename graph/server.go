@@ -16,7 +16,6 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
-	"github.com/riyadennis/identity-server/app/proto/identity"
 	"github.com/riyadennis/ingestion-service/business"
 	"github.com/riyadennis/ingestion-service/graph/generated"
 	"github.com/sirupsen/logrus"
@@ -37,7 +36,7 @@ type Server struct {
 	ShutDown chan os.Signal
 }
 
-func NewServer(logger *logrus.Logger, bu *business.BucketUpload, identityClient identity.IdentityClient, port string) *Server {
+func NewServer(logger *logrus.Logger, bu *business.BucketUpload, auth *business.Authenticator, port string) *Server {
 	resolver := NewResolver(logger, bu)
 	srv := handler.New(generated.NewExecutableSchema(
 		generated.Config{
@@ -57,7 +56,7 @@ func NewServer(logger *logrus.Logger, bu *business.BucketUpload, identityClient 
 	server := &Server{
 		Server: &http.Server{
 			Addr:    addr,
-			Handler: newRouter(srv, identityClient, logger),
+			Handler: newRouter(srv, auth, logger),
 		},
 		Logger:   logger,
 		ShutDown: make(chan os.Signal, 1),
@@ -89,7 +88,7 @@ func (s *Server) Start(port string) error {
 	return sErr
 }
 
-func newRouter(srv *handler.Server, client identity.IdentityClient, logger *logrus.Logger) http.Handler {
+func newRouter(srv *handler.Server, auth *business.Authenticator, logger *logrus.Logger) http.Handler {
 	chiRouter := chi.NewRouter()
 
 	chiRouter.Use(middleware.RequestID)
@@ -97,7 +96,7 @@ func newRouter(srv *handler.Server, client identity.IdentityClient, logger *logr
 	chiRouter.Use(cors.Handler(cors.Options{
 		AllowedOrigins: []string{"*"},
 	}))
-	chiRouter.Use(business.NeedsAuthMiddleWare(client, logger))
+	chiRouter.Use(auth.NeedsAuthMiddleWare(logger))
 	chiRouter.Handle("/", playground.Handler("GraphQL playground", "/graphql"))
 
 	chiRouter.Handle("/graphql", srv)
