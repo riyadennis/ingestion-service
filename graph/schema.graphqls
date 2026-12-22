@@ -13,5 +13,6 @@ type Query {
 
 "The `Mutation` type, represents all updates we can make to our data."
 type Mutation {
-    singleUpload(file: Upload!): Boolean!
+    "singleUpload stores the file and returns the generated object name it was stored under."
+    singleUpload(file: Upload!): String!
 }

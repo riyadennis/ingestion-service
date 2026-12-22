@@ -1,0 +1,114 @@
+# CLAUDE.md
+
+Guidance for working in this repository.
+
+## What this is
+
+A Go file-ingestion service that accepts file uploads over **two independent
+transports** and stores them in S3-compatible object storage (MinIO). A single
+binary (`cmd/main.go`) exposes both transports as `cobra` subcommands:
+
+- `ingestion rest-server` — chi-based REST API, uploads via `POST /upload`
+- `ingestion gql-server`   — gqlgen GraphQL API, uploads via the `singleUpload` mutation
+
+Both share the same `business` upload logic and both authenticate callers
+against an **external** `identity-server` over gRPC (see Authentication below).
+
+## Commands
+
+```bash
+mise run dev     # bring up MinIO + both servers via process-compose
+mise run test    # go test ./...
+mise run lint    # golangci-lint run
+
+go run cmd/main.go rest-server   # REST only (needs MinIO + identity running)
+go run cmd/main.go gql-server    # GraphQL only
+go test ./...                    # run all tests
+go test -run TestUpload ./rest/  # single test
+```
+
+Local MinIO for development (or use `mise run dev`, which starts it in Docker):
+
+```bash
+docker run -d -p 9000:9000 -p 9001:9001 --name minio \
+  -v ~/minio/data:/data \
+  -e "MINIO_ROOT_USER=admin" -e "MINIO_ROOT_PASSWORD=password123" \
+  quay.io/minio/minio server /data --console-address ":9001"
+```
+
+## Architecture & layering
+
+Packages are layered; dependencies point downward. Respect this when adding code:
+
+- `cmd/`        — composition root: builds the storage client, identity gRPC
+                  client, and `BucketUpload`, then wires them into whichever
+                  server the subcommand selects. All DI happens here.
+- `server/`     — REST HTTP server lifecycle (timeouts, graceful shutdown, port validation).
+- `graph/`      — GraphQL server lifecycle + gqlgen code. `schema.graphqls` is
+                  the source of truth; `graph/generated/` and
+                  `graph/model/models_gen.go` are **generated** (`go run github.com/99designs/gqlgen generate`) — do not hand-edit.
+- `rest/`       — chi router, upload handler, k8s liveness/readiness probes.
+- `business/`   — transport-agnostic core: `FileUpload.Upload`, request parsing
+                  (`HandleFormData`/`HandleBinaryData`), filename sanitization,
+                  auth middleware, and the identity gRPC client factory.
+- `storage/`    — thin MinIO config/client wrapper (works with MinIO, S3, GCS, R2).
+- `foundation/` — shared HTTP response + error envelope types.
+
+Key seam: `business.Storage` is a one-method interface (`FPutObject`) that the
+real `*minio.Client` satisfies. Tests inject a `MockStorage` — depend on this
+interface, not on `*minio.Client`, in business/handler code.
+
+## Upload flow
+
+1. Transport layer parses the request into a `business.FileUpload`
+   (REST: `HandleFormData` for `multipart/form-data`, else `HandleBinaryData`
+   for `application/octet-stream`; GraphQL: the `graphql.Upload` scalar).
+2. Caller is authenticated and the `userID` is attached (see below).
+3. `FileUpload.Upload` validates the content type against `AllowedTypes`
+   (jpeg/png/pdf/octet-stream), enforces `MaxFileSize` (100 MB), writes a temp
+   file named with a random hex string via `generateSafeFilename`, then
+   `FPutObject`s it to the bucket with `fileName`/`userID` user-metadata, and
+   removes the temp file.
+
+## Authentication
+
+There is no local user store. `business.UsrIDFromToken` reads a
+`Bearer <token>` `Authorization` header and calls the external identity-server's
+`Me` RPC (gRPC, insecure transport) to resolve the `userID`. Configure the
+target with the `IDENTITY_URL` env var.
+
+- REST wires this per-request inside the upload handler.
+- GraphQL enforces it globally via `business.NeedsAuthMiddleWare`, which stores
+  the userID in the request context under `business.UserIDContextKey`; resolvers
+  read it from there.
+
+## Configuration (env vars)
+
+All config is read from the environment (see `mise.local.toml` for local values):
+
+- `STORAGE_ENDPOINT`, `STORAGE_ACCESS_KEY`, `STORAGE_SECRET_KEY`,
+  `STORAGE_USE_SSL`, `STORAGE_BUCKET_NAME` — object storage (the bucket is
+  auto-created on startup via `Config.MakeBucket`).
+- `REST_PORT`, `GQL_PORT` — listen ports (must be 1024–65535; validated for REST).
+- `IDENTITY_URL` — identity-server gRPC address.
+
+## Testing conventions
+
+- Table-driven tests with `scenarios := []struct{...}` and `t.Run(scenario.name, ...)`.
+- `github.com/stretchr/testify/assert` for assertions.
+- Inject `MockStorage` (implements `business.Storage`) instead of a real client.
+- Fixtures live in `testdata/`.
+
+## Conventions & gotchas
+
+- Never hand-edit generated gqlgen files (`graph/generated/*`,
+  `graph/model/models_gen.go`); change `schema.graphqls` and regenerate.
+- `graph.Query.FetchFile` is declared in the schema but the resolver still
+  `panic`s with "not implemented" — it is a stub.
+- Add new allowed upload types to `business.AllowedTypes` **and** the
+  `generateSafeFilename` extension switch together.
+- Errors returned to clients go through `foundation.ErrorResponse` /
+  `JSONResponse`; keep the `{status, message, error-code}` envelope consistent.
+- CI (`.github/workflows/go.yml`) runs build, test, and a coverage badge on
+  pushes/PRs to `main`; tagged `v*.*.*` pushes build and publish both Docker
+  images (`Dockerfile` for REST, `DockerfileGQL` for GraphQL).

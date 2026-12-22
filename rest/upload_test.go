@@ -2,6 +2,7 @@ package rest
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -11,19 +12,44 @@ import (
 	"os"
 	"testing"
 
+	"github.com/riyadennis/identity-server/app/proto/identity"
 	"github.com/riyadennis/ingestion-service/business"
 	"github.com/riyadennis/ingestion-service/foundation"
 	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/assert"
+	"google.golang.org/grpc"
 )
+
+// mockIdentityClient stubs the external identity-server gRPC client so the
+// upload handler's auth step can be exercised without a live identity-server.
+type mockIdentityClient struct {
+	userID string
+	err    error
+}
+
+func (m *mockIdentityClient) Login(_ context.Context, _ *identity.LoginRequest, _ ...grpc.CallOption) (*identity.LoginResponse, error) {
+	return nil, nil
+}
+
+func (m *mockIdentityClient) Me(_ context.Context, _ *identity.UserRequest, _ ...grpc.CallOption) (*identity.UserResponse, error) {
+	if m.err != nil {
+		return nil, m.err
+	}
+	return &identity.UserResponse{ID: &m.userID}, nil
+}
 
 func TestUpload(t *testing.T) {
 	scenarios := []struct {
 		name             string
 		request          *http.Request
 		storage          business.Storage
+		identityClient   identity.IdentityClient
 		expectedStatus   int
 		expectedResponse string
+		// partialMatch asserts expectedResponse is a substring of the body
+		// rather than equal to it — used when the body embeds the randomly
+		// generated object name.
+		partialMatch bool
 	}{
 		{
 			name: "invalid file in form",
@@ -53,24 +79,30 @@ func TestUpload(t *testing.T) {
 				content := bytes.NewReader([]byte("hello"))
 				request := httptest.NewRequest(http.MethodPost, UploadEndpoint, content)
 				request.Header.Set("Content-Type", "image/jpeg")
+				request.Header.Set("Authorization", "Bearer testToken")
 				return request
 			}(),
 			storage: &MockStorage{
 				err: errors.New("failed to upload"),
 			},
-			expectedStatus: http.StatusOK,
+			identityClient:   &mockIdentityClient{userID: "user-1"},
+			expectedStatus:   http.StatusInternalServerError,
+			expectedResponse: errFetchingFile.Error(),
 		},
 		{
-			name:           "success",
-			request:        requestWithFile(t),
-			storage:        &MockStorage{},
-			expectedStatus: http.StatusOK,
+			name:             "success",
+			request:          requestWithFile(t),
+			storage:          &MockStorage{},
+			identityClient:   &mockIdentityClient{userID: "user-1"},
+			expectedStatus:   http.StatusOK,
+			expectedResponse: `file "test.txt" uploaded successfully as `,
+			partialMatch:     true,
 		},
 	}
 	logger := logrus.New()
 	for _, scenario := range scenarios {
 		t.Run(scenario.name, func(t *testing.T) {
-			up := NewUploader(logger, business.NewBucketUpload(scenario.storage, "test"), nil)
+			up := NewUploader(logger, business.NewBucketUpload(scenario.storage, "test"), scenario.identityClient)
 			w := httptest.NewRecorder()
 			up.Upload(w, scenario.request)
 			data, err := io.ReadAll(w.Result().Body)
@@ -80,7 +112,11 @@ func TestUpload(t *testing.T) {
 				err = json.Unmarshal(data, res)
 				assert.NoError(t, err)
 				assert.Equal(t, scenario.expectedStatus, w.Code)
-				assert.Equal(t, scenario.expectedResponse, res.Message)
+				if scenario.partialMatch {
+					assert.Contains(t, res.Message, scenario.expectedResponse)
+				} else {
+					assert.Equal(t, scenario.expectedResponse, res.Message)
+				}
 			}
 		})
 
@@ -108,6 +144,7 @@ func requestWithFile(t *testing.T) *http.Request {
 	req := httptest.NewRequest(http.MethodPost,
 		"/request", &buf)
 	req.Header.Set("Content-Type", writer.FormDataContentType())
+	req.Header.Set("Authorization", "Bearer testToken")
 
 	return req
 }

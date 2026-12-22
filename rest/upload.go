@@ -2,6 +2,7 @@ package rest
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 
@@ -73,14 +74,18 @@ func (u *UploadHandler) Upload(w http.ResponseWriter, r *http.Request) {
 		u.Logger.Errorf("failed to fetch userID from identity server: %v", err)
 		foundation.ErrorResponse(w, http.StatusUnauthorized,
 			errAuthenicationFailed, foundation.InvalidRequest)
+		return
 	}
 	fu.UserID = userID
 
-	err = fu.Upload(r.Context(), u.Uploader.Storage, u.Uploader.BucketName)
+	objectName, err := fu.Upload(r.Context(), u.Uploader.Storage, u.Uploader.BucketName)
 	if err != nil {
 		u.Logger.Errorf("failed to read file: %v", err)
 		foundation.ErrorResponse(w, http.StatusInternalServerError,
 			errFetchingFile, foundation.InvalidRequest)
+		return
 	}
 
+	_ = foundation.JSONResponse(w, http.StatusOK,
+		fmt.Sprintf("file %q uploaded successfully as %q", fu.RealName, objectName), "")
 }

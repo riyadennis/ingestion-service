@@ -54,7 +54,8 @@ type FileUpload struct {
 }
 
 /*
-Upload uploads a file to storage client set on start up
+Upload uploads a file to storage client set on start up and returns the
+generated object name it was stored under.
   - Validates file type (JPEG, PNG, PDF, octet-stream)
   - Reads file data (max 100MB)
   - Generates safe filename with random hex string
@@ -62,19 +63,19 @@ Upload uploads a file to storage client set on start up
   - Uploads to MinIO bucket
   - Cleans up temp file
 */
-func (f *FileUpload) Upload(ctx context.Context, storage Storage, bucketName string) error {
+func (f *FileUpload) Upload(ctx context.Context, storage Storage, bucketName string) (string, error) {
 	// validate file type
 	if !AllowedTypes[f.ContentType] {
-		return errUnsupportedFileType
+		return "", errUnsupportedFileType
 	}
 	// save a temporary copy of the file
 	data := make([]byte, f.Size)
 	if _, err := io.ReadFull(f.File, data); err != nil {
-		return err
+		return "", err
 	}
 	generatedFileName := generateSafeFilename(f.FileName, f.ContentType)
 	if err := os.WriteFile(generatedFileName, data, 0644); err != nil {
-		return err
+		return "", err
 	}
 
 	var removeErr error
@@ -85,7 +86,7 @@ func (f *FileUpload) Upload(ctx context.Context, storage Storage, bucketName str
 		}
 	}()
 	if removeErr != nil {
-		return removeErr
+		return "", removeErr
 	}
 	// upload the file to the bucket
 	_, err := storage.FPutObject(ctx,
@@ -98,10 +99,10 @@ func (f *FileUpload) Upload(ctx context.Context, storage Storage, bucketName str
 			},
 		})
 	if err != nil {
-		return err
+		return "", err
 	}
 
-	return nil
+	return generatedFileName, nil
 }
 
 func generateSafeFilename(originalName, contentType string) string {
