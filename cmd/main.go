@@ -34,6 +34,7 @@ func main() {
 	if err != nil {
 		logger.Fatalf("failed to create identity gRPC client: %v", err)
 	}
+	auth := business.NewAuthenticator(identityClient)
 	rootCommand := cobra.Command{Use: "ingestion"}
 	restCmd := &cobra.Command{
 		Use:   "rest-server",
@@ -47,7 +48,7 @@ func main() {
 
 			signal.Notify(restServer.ShutDown, os.Interrupt, syscall.SIGTERM)
 
-			err = restServer.Run(logger, bu, identityClient)
+			err = restServer.Run(logger, bu, auth)
 			if err != nil {
 				logger.Fatalf("failed to rest start server: %v", err)
 			}
@@ -60,7 +61,7 @@ func main() {
 			gqlServer := graph.NewServer(
 				logger,
 				business.NewBucketUpload(client, cf.BucketName),
-				identityClient,
+				auth,
 				os.Getenv("GQL_PORT"),
 			)
 			signal.Notify(gqlServer.ShutDown, os.Interrupt, syscall.SIGTERM)

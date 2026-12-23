@@ -7,7 +7,6 @@ package graph
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/99designs/gqlgen/graphql"
@@ -19,10 +18,10 @@ import (
 // SingleUpload is the resolver for the singleUpload field.
 func (r *mutationResolver) SingleUpload(ctx context.Context, file graphql.Upload) (string, error) {
 	r.Logger.Infof("uploading file content type: %s", file.ContentType)
-	userID := ctx.Value(business.UserIDContextKey).(*string)
-	if *userID == "" {
-		r.Logger.Error("unauthorised request, userID not present in context")
-		return "", errors.New("userID not present in context")
+	userID, err := business.CallerIDFromContext(ctx)
+	if err != nil {
+		r.Logger.Errorf("unauthorised request: %v", err)
+		return "", err
 	}
 
 	fu := &business.FileUpload{
@@ -31,7 +30,7 @@ func (r *mutationResolver) SingleUpload(ctx context.Context, file graphql.Upload
 		Size:        file.Size,
 		ContentType: file.ContentType,
 		File:        file.File,
-		UserID:      *userID,
+		UserID:      string(userID),
 	}
 	objectName, err := fu.Upload(ctx, r.Resolver.Uploader.Storage, r.Resolver.Uploader.BucketName)
 	if err != nil {

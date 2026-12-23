@@ -102,7 +102,8 @@ func TestUpload(t *testing.T) {
 	logger := logrus.New()
 	for _, scenario := range scenarios {
 		t.Run(scenario.name, func(t *testing.T) {
-			up := NewUploader(logger, business.NewBucketUpload(scenario.storage, "test"), scenario.identityClient)
+			up := NewUploader(logger, business.NewBucketUpload(scenario.storage, "test"),
+				business.NewAuthenticator(scenario.identityClient))
 			w := httptest.NewRecorder()
 			up.Upload(w, scenario.request)
 			data, err := io.ReadAll(w.Result().Body)

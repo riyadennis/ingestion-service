@@ -78,7 +78,7 @@ func TestLoadRESTEndpoints(t *testing.T) {
 	client := &MockStorage{}
 	for _, scenario := range scenarios {
 		t.Run(scenario.name, func(t *testing.T) {
-			handler := LoadRESTEndpoints(logger, &business.BucketUpload{Storage: client, BucketName: "test"}, nil)
+			handler := LoadRESTEndpoints(logger, &business.BucketUpload{Storage: client, BucketName: "test"}, business.NewAuthenticator(nil))
 			w := httptest.NewRecorder()
 			handler.ServeHTTP(w, scenario.request)
 			assert.Equal(t, scenario.expectedStatusCode, w.Code)

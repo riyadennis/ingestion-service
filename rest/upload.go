@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/riyadennis/identity-server/app/proto/identity"
 	"github.com/riyadennis/ingestion-service/business"
 	"github.com/riyadennis/ingestion-service/foundation"
 	"github.com/sirupsen/logrus"
@@ -19,16 +18,16 @@ var (
 )
 
 type UploadHandler struct {
-	Uploader       *business.BucketUpload
-	Logger         *logrus.Logger
-	identityClient identity.IdentityClient
+	Uploader *business.BucketUpload
+	Logger   *logrus.Logger
+	auth     *business.Authenticator
 }
 
-func NewUploader(logger *logrus.Logger, bu *business.BucketUpload, idc identity.IdentityClient) *UploadHandler {
+func NewUploader(logger *logrus.Logger, bu *business.BucketUpload, auth *business.Authenticator) *UploadHandler {
 	return &UploadHandler{
-		Uploader:       bu,
-		Logger:         logger,
-		identityClient: idc,
+		Uploader: bu,
+		Logger:   logger,
+		auth:     auth,
 	}
 }
 
@@ -69,14 +68,14 @@ func (u *UploadHandler) Upload(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	userID, err := business.UsrIDFromToken(r.Context(), r, u.identityClient)
+	userID, err := u.auth.CallerID(r.Context(), r)
 	if err != nil {
 		u.Logger.Errorf("failed to fetch userID from identity server: %v", err)
 		foundation.ErrorResponse(w, http.StatusUnauthorized,
 			errAuthenicationFailed, foundation.InvalidRequest)
 		return
 	}
-	fu.UserID = userID
+	fu.UserID = string(userID)
 
 	objectName, err := fu.Upload(r.Context(), u.Uploader.Storage, u.Uploader.BucketName)
 	if err != nil {
