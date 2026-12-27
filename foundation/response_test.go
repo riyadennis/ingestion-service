@@ -52,3 +52,34 @@ func TestCustomError(t *testing.T) {
 	ce := &CustomError{Code: InvalidRequest, Err: errors.New("boom")}
 	assert.Equal(t, "boom", ce.Error())
 }
+
+// failingWriter is an http.ResponseWriter whose body Write always fails, so the
+// json-encode error path in JSONResponse can be exercised.
+type failingWriter struct {
+	header http.Header
+	code   int
+}
+
+func (f *failingWriter) Header() http.Header {
+	if f.header == nil {
+		f.header = http.Header{}
+	}
+	return f.header
+}
+
+func (f *failingWriter) Write(_ []byte) (int, error) {
+	return 0, errors.New("write failed")
+}
+
+func (f *failingWriter) WriteHeader(code int) { f.code = code }
+
+func TestJSONResponseEncodeError(t *testing.T) {
+	w := &failingWriter{}
+
+	err := JSONResponse(w, http.StatusOK, "ok", "")
+
+	assert.Error(t, err)
+	// The status is written before the body, so it is still set even when the
+	// encode fails.
+	assert.Equal(t, http.StatusOK, w.code)
+}
