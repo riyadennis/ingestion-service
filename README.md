@@ -154,12 +154,18 @@ make build       # go build ./...
 make test        # go test ./...
 make lint        # golangci-lint run
 make generate    # regenerate gqlgen code from graph/schema.graphqls
+make diagrams    # re-render docs/*.excalidraw to the committed PNGs
 
 mise run test    # go test ./...
 mise run lint    # golangci-lint run
 
 go test -run TestUpload ./rest/   # run a single test
 ```
+
+> `make diagrams` keeps the README images in sync after you edit a diagram
+> source. It needs [`uv`](https://docs.astral.sh/uv/) and the Excalidraw render
+> script from the `excalidraw-diagram` skill; override its location with
+> `make diagrams RENDER=/path/to/render_excalidraw.py`.
 
 > `graph/schema.graphqls` is the source of truth for the GraphQL API.
 > `graph/generated/*` and `graph/model/models_gen.go` are **generated** by
