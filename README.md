@@ -1,6 +1,6 @@
 # ingestion-service
 
-![Coverage](https://img.shields.io/badge/Coverage-77.7%25-green)
+![Coverage](https://img.shields.io/badge/Coverage-77.3%25-brightgreen)
 
 A Go file-ingestion service that accepts file uploads over **two independent
 transports** and stores them in S3-compatible object storage (MinIO, S3, GCS,
