@@ -32,6 +32,11 @@ authenticate callers against an **external** `identity-server` over gRPC.
 **Allowed content types:** `image/jpeg`, `image/png`, `application/pdf`,
 `application/octet-stream`. **Max file size:** 100 MB.
 
+![End-to-end upload flow: both transports converge on the shared FileUpload.Upload pipeline](docs/upload-flow.png)
+
+> Diagram source: [`docs/upload-flow.excalidraw`](docs/upload-flow.excalidraw) —
+> open in [excalidraw.com](https://excalidraw.com) to edit.
+
 ### Authentication
 
 There is no local user store. Every upload must carry a bearer token:
@@ -45,6 +50,15 @@ token into a user ID. REST validates per-request inside the upload handler;
 GraphQL enforces auth globally via middleware and exposes the user ID to
 resolvers through the request context. Point the service at your identity-server
 with the `IDENTITY_URL` environment variable.
+
+The two transports call the same `Authenticator.CallerID`, but at different
+points: REST authenticates *after* parsing (inside the handler), while GraphQL
+authenticates *before* the resolver runs (in middleware).
+
+![Authentication sequence: REST authenticates after parsing, GraphQL before the resolver runs](docs/auth-sequence.png)
+
+> Diagram source: [`docs/auth-sequence.excalidraw`](docs/auth-sequence.excalidraw) —
+> open in [excalidraw.com](https://excalidraw.com) to edit.
 
 ## Configuration
 
