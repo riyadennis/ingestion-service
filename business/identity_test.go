@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/riyadennis/identity-server/app/proto/identity"
+	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/assert"
 	"google.golang.org/grpc"
 )
@@ -94,6 +95,69 @@ func TestCallerID(t *testing.T) {
 			}
 			assert.NoError(t, err)
 			assert.Equal(t, scenario.expectedUserID, userID)
+		})
+	}
+}
+
+func TestNeedsAuthMiddleWare(t *testing.T) {
+	scenarios := []struct {
+		name           string
+		authHeader     string
+		client         identity.IdentityClient
+		expectNextCall bool
+		expectedStatus int
+		expectedUserID UserID
+	}{
+		{
+			name:           "authenticated request reaches next handler",
+			authHeader:     "Bearer testToken",
+			client:         &mockIdentityClient{id: ptr("user-1")},
+			expectNextCall: true,
+			expectedStatus: http.StatusOK,
+			expectedUserID: UserID("user-1"),
+		},
+		{
+			name:           "missing header is rejected",
+			authHeader:     "",
+			client:         &mockIdentityClient{id: ptr("user-1")},
+			expectNextCall: false,
+			expectedStatus: http.StatusUnauthorized,
+		},
+		{
+			name:           "identity server error is rejected",
+			authHeader:     "Bearer testToken",
+			client:         &mockIdentityClient{err: errors.New("rpc failed")},
+			expectNextCall: false,
+			expectedStatus: http.StatusUnauthorized,
+		},
+	}
+	logger := logrus.New()
+	for _, scenario := range scenarios {
+		t.Run(scenario.name, func(t *testing.T) {
+			var (
+				nextCalled bool
+				seenUserID UserID
+			)
+			next := http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+				nextCalled = true
+				// The downstream handler must read the UserID through the
+				// exported accessor, never a raw context lookup.
+				seenUserID, _ = CallerIDFromContext(r.Context())
+			})
+
+			auth := NewAuthenticator(scenario.client)
+			handler := auth.NeedsAuthMiddleWare(logger)(next)
+
+			req := httptest.NewRequest(http.MethodPost, "/upload", nil)
+			if scenario.authHeader != "" {
+				req.Header.Set("Authorization", scenario.authHeader)
+			}
+			w := httptest.NewRecorder()
+			handler.ServeHTTP(w, req)
+
+			assert.Equal(t, scenario.expectedStatus, w.Code)
+			assert.Equal(t, scenario.expectNextCall, nextCalled)
+			assert.Equal(t, scenario.expectedUserID, seenUserID)
 		})
 	}
 }
