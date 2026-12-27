@@ -60,7 +60,17 @@ jobs:
         
     - name: generate test coverage
       run: |
-        go test -v ./... -covermode=count -coverprofile=coverage.out
+        # Measure coverage of hand-written code only. The generated gqlgen code
+        # (graph/generated, graph/model) and the cmd/ composition root have no
+        # unit tests by design; counting their statements buries real coverage
+        # (the generated package alone is ~3k lines), which is why the badge
+        # previously read ~14% despite ~78% coverage of actual logic.
+        PKGS=$(go list ./... | grep -vE '/graph/generated$|/graph/model$|/cmd$')
+        go test -v $PKGS -covermode=count -coverprofile=coverage.out
+        # Belt and suspenders: drop any generated/composition statements that
+        # still slipped into the profile so the badge reflects hand-written code.
+        grep -vE '/graph/generated/|/graph/model/|/cmd/' coverage.out > coverage.filtered.out
+        mv coverage.filtered.out coverage.out
         go tool cover -func=coverage.out -o=coverage.out
 
     - name: Go Coverage Badge  # Pass the `coverage.out` output to this action
