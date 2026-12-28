@@ -1,4 +1,4 @@
-FROM --platform=$BUILDPLATFORM golang:1.24-alpine AS builder
+FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS builder
 WORKDIR /ingestion
 # Copy local code to the container image.
 
@@ -29,5 +29,13 @@ WORKDIR /home/webuser
 # Copy the binary to the production image from the builder stage.
 COPY --from=builder --chown=root:root  --chmod=755 /ingestion/ingestion-server /home/webuser/ingestion-server
 
-# Run the web service on container startup.
-CMD ["/home/webuser/ingestion-server", "rest-server"]
+# SERVER_CMD selects which transport subcommand the single binary runs:
+# "rest-server" (default) or "gql-server". Override it at build time
+# (--build-arg SERVER_CMD=gql-server, as the GraphQL image does in CI) or at
+# run time (e.g. SERVER_CMD=gql-server in docker-compose / k8s env).
+ARG SERVER_CMD=rest-server
+ENV SERVER_CMD=${SERVER_CMD}
+
+# `exec` replaces the shell so the Go process becomes PID 1 and receives
+# SIGTERM directly, preserving the graceful shutdown handled in server/.
+ENTRYPOINT ["/bin/sh", "-c", "exec /home/webuser/ingestion-server \"$SERVER_CMD\""]

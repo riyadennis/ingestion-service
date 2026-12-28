@@ -125,4 +125,6 @@ All config is read from the environment (see `mise.local.toml` for local values)
   `JSONResponse`; keep the `{status, message, error-code}` envelope consistent.
 - CI (`.github/workflows/go.yml`) runs build, test, and a coverage badge on
   pushes/PRs to `main`; tagged `v*.*.*` pushes build and publish both Docker
-  images (`Dockerfile` for REST, `DockerfileGQL` for GraphQL).
+  images from the single `Dockerfile` — REST uses the default, GraphQL is built
+  with `--build-arg SERVER_CMD=gql-server` (also overridable at run time via the
+  `SERVER_CMD` env var).

@@ -38,7 +38,9 @@ jobs:
         uses: docker/build-push-action@v5
         with:
           context: .
-          file: ./DockerfileGQL
+          file: ./Dockerfile
+          build-args: |
+            SERVER_CMD=gql-server
           push: true
           platforms: linux/amd64,linux/arm64
           tags: riyadennis/ingestion-gql-service:latest

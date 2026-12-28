@@ -187,5 +187,6 @@ Requires **Go 1.26+**.
 
 CI (`.github/workflows/go.yml`) builds, tests, and refreshes the coverage badge
 on pushes/PRs to `main`. Pushing a `v*.*.*` tag builds and publishes both Docker
-images — `Dockerfile` for the REST server and `DockerfileGQL` for the GraphQL
-server.
+images from the single `Dockerfile`: the REST image uses the default, and the
+GraphQL image is built with `--build-arg SERVER_CMD=gql-server`. At run time the
+transport can also be selected with the `SERVER_CMD` env var.
