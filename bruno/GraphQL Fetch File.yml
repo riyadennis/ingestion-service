@@ -1,0 +1,41 @@
+info:
+  name: GraphQL Fetch File
+  type: graphql
+  seq: 6
+
+graphql:
+  method: POST
+  url: "{{gql_url}}"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    query: |
+      query FetchFile($name: String) {
+        FetchFile(Name: $name) {
+          Size
+          CreateAt
+          UserID
+          Content
+        }
+      }
+    variables: |-
+      {
+        "name": "sample.doc"
+      }
+  auth:
+    type: bearer
+    token: "{{access_token}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Declared in schema.graphqls but NOT implemented — the resolver still panics
+  with "not implemented", so this request currently returns an error. Included
+  for completeness of the schema; it will start working once the FetchFile
+  resolver is implemented.

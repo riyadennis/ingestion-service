@@ -1,0 +1,43 @@
+info:
+  name: Single Upload (GraphQL multipart)
+  type: http
+  seq: 7
+
+http:
+  method: POST
+  url: "{{gql_url}}"
+  body:
+    type: multipart-form
+    data:
+      - name: operations
+        type: text
+        value: '{"query":"mutation SingleUpload($file: Upload!) { singleUpload(file: $file) }","variables":{"file":null}}'
+      - name: map
+        type: text
+        value: '{"0":["variables.file"]}'
+      - name: "0"
+        type: file
+        value:
+          - /Users/riyadennis/Documents/SailPoint/UK Employment Agreement 2025-12-05.pdf
+        contentType: application/pdf
+  auth:
+    type: bearer
+    token: "{{access_token}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Uploads a file via the GraphQL `singleUpload` mutation and returns the object
+  name. This is an HTTP (not GraphQL) request because the `Upload` scalar can't
+  be sent as JSON — it uses the graphql-multipart-request spec:
+    - operations : query + variables, with `file` null
+    - map        : binds the file part "0" to variables.file
+    - "0"        : the actual file — click this field and pick a jpeg/png/pdf
+
+  Bruno sets the multipart Content-Type (with boundary) itself; don't set it.
+  Requires a valid Bearer token (run "Get Token (identity)" first).
