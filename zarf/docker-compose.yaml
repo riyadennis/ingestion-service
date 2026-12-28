@@ -1,4 +1,3 @@
-version: '3.7'
 services:
   minio:
     # container_name uses a unique prefix so it does not clash with
@@ -37,9 +36,12 @@ services:
       - STORAGE_ACCESS_KEY=admin
       - STORAGE_SECRET_KEY=password123
       - STORAGE_BUCKET_NAME=test
-      - IDENTITY_URL=host.docker.internal:8096
+      # Resolve identity over the compose network instead of the host.
+      # The gRPC Me RPC that business.CallerID calls is served by identity-grpc-server.
+      - IDENTITY_URL=identity-grpc-server:8096
     depends_on:
       - minio
+      - identity-grpc-server
     networks:
       mynet:
   ingestion-gql-service:
@@ -47,21 +49,112 @@ services:
     container_name: ingestion-gql-dev
     build:
       context: ../
-      dockerfile: DockerfileGQL
+      # Same single Dockerfile as REST; SERVER_CMD below selects the transport.
+      dockerfile: Dockerfile
     ports:
       # Moved from 8091 (now used by REST service) to 8093.
       - '8093:8093'
     environment:
       - LOG_LEVEL=debug
+      # Run the GraphQL transport from the shared image.
+      - SERVER_CMD=gql-server
       - GQL_PORT=8093
       - STORAGE_ENDPOINT=minio:9000
       - STORAGE_USE_SSL=false
       - STORAGE_ACCESS_KEY=admin
       - STORAGE_SECRET_KEY=password123
       - STORAGE_BUCKET_NAME=test
-      - IDENTITY_URL=host.docker.internal:8096
+      # Resolve identity over the compose network instead of the host.
+      # The gRPC Me RPC that business.CallerID calls is served by identity-grpc-server.
+      - IDENTITY_URL=identity-grpc-server:8096
     depends_on:
       - minio
+      - identity-grpc-server
+    networks:
+      mynet:
+  # identity-postgres backs both identity servers; it is not reachable from the
+  # host (no published port) — only the identity services talk to it.
+  identity-postgres:
+    container_name: ingestion-identity-postgres
+    image: postgres:16
+    environment:
+      POSTGRES_DB: identity-server
+      POSTGRES_USER: identity-server
+      POSTGRES_PASSWORD: password
+    volumes:
+      - identity_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD", "pg_isready", "-U", "identity-server", "-d", "identity-server" ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks:
+      mynet:
+  # identity-server (REST build, top-level Dockerfile -> app/main.go) handles
+  # register/login and generates the RSA key pair into the shared key volume on
+  # first login. It is kept so you can obtain a Bearer token to send to this
+  # service's uploads; it does not serve gRPC itself.
+  identity-server:
+    restart: on-failure
+    container_name: ingestion-identity-server
+    image: public.ecr.aws/m2t8k7b3/identity-server:latest
+    # Published so the Bruno collection's "Get Token" (and any host client) can
+    # reach the login endpoint through this compose. The gRPC server stays
+    # internal-only to avoid the 8096 clash with a host-run identity server.
+    ports:
+      - '8095:8095'
+    environment:
+      - ENV=dev
+      - REST_PORT=8095
+      - POSTGRES_USERNAME=identity-server
+      - POSTGRES_PASSWORD=password
+      - POSTGRES_HOST=identity-postgres
+      - POSTGRES_DATABASE=identity-server
+      - POSTGRES_PORT=5432
+      - POSTGRES_SSLMODE=disable
+      - ISSUER=open source
+      # KEY_PATH needs a trailing slash. Shared with identity-grpc-server via the
+      # key volume so the gRPC Me RPC validates with the same keys this generates.
+      - KEY_PATH=/var/folders/
+      # migrations are baked into the image at this path (top-level Dockerfile).
+      - MIGRATION_PATH=/home/webuser/migrations
+    depends_on:
+      identity-postgres:
+        condition: service_healthy
+    volumes:
+      - identity_key_data:/var/folders
+    networks:
+      mynet:
+  # identity-grpc-server (gRPC build, app/proto/GRPCDockerfile) serves the Me RPC
+  # that business.CallerID calls to resolve a UserID. It reads the keys generated
+  # by identity-server from the shared key volume and the same Postgres.
+  identity-grpc-server:
+    restart: on-failure
+    container_name: ingestion-identity-grpc
+    image: public.ecr.aws/m2t8k7b3/identity-grpc-server:latest
+    # No host port published: ingestion reaches it as identity-grpc-server:8096
+    # over mynet. Avoids the 8096 clash with a host-run identity gRPC server.
+    expose:
+      - '8096'
+    environment:
+      - ENV=dev
+      - GRPC_PORT=8096
+      - POSTGRES_USERNAME=identity-server
+      - POSTGRES_PASSWORD=password
+      - POSTGRES_HOST=identity-postgres
+      - POSTGRES_DATABASE=identity-server
+      - POSTGRES_PORT=5432
+      - POSTGRES_SSLMODE=disable
+      - ISSUER=open source
+      # Same key path + volume as identity-server so tokens validate here.
+      - KEY_PATH=/var/folders/
+      - MIGRATION_PATH=/home/webuser/migrations
+    depends_on:
+      identity-postgres:
+        condition: service_healthy
+    volumes:
+      - identity_key_data:/var/folders
     networks:
       mynet:
 networks:
@@ -70,3 +163,6 @@ networks:
 volumes:
   minio_data:
     driver: local
+  # Unique names so they don't collide with identity-server's own compose volumes.
+  identity_postgres_data:
+  identity_key_data:
