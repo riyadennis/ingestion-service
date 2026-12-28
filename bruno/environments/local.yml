@@ -1,0 +1,20 @@
+name: local
+variables:
+  - name: base_url
+    value: http://localhost:8091
+    description: ""
+  - name: gql_url
+    value: http://localhost:8093/graphql
+    description: ""
+  - name: identity_url
+    value: http://localhost:8095
+    description: ""
+  - name: email
+    value: test@example.com
+    description: ""
+  - name: password
+    value: ""
+    description: "Your local dev user's password — set this; do not commit it"
+  - name: access_token
+    value: ""
+    description: "Auto-populated by the Get Token (identity) after-response script"

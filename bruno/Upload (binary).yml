@@ -1,0 +1,34 @@
+info:
+  name: Upload (binary)
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{base_url}}/upload"
+  headers:
+    - name: Content-Type
+      value: application/octet-stream
+    - name: X-Filename
+      value: sample.doc
+  body:
+    type: text
+    data: hello from bruno via the octet-stream path
+  auth:
+    type: bearer
+    token: "{{access_token}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  application/octet-stream upload. The raw request body is stored as-is and the
+  object name comes from the X-Filename header. Content-Type must be one of the
+  allowed types (image/jpeg, image/png, application/pdf, application/octet-stream).
+
+  The text body here is just a placeholder payload; swap in real bytes as needed.
+  Requires a valid Bearer token (run "Get Token (identity)" first).

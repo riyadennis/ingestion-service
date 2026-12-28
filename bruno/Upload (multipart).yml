@@ -1,0 +1,33 @@
+info:
+  name: Upload (multipart)
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{base_url}}/upload"
+  body:
+    type: multipart-form
+    data:
+      - name: file
+        type: file
+        value:
+          - /Users/riyadennis/Downloads/rootkey.csv
+        contentType: text/csv; charset=utf-8
+  auth:
+    type: bearer
+    token: "{{access_token}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  multipart/form-data upload. Pick a file for the `file` form field (jpeg, png
+  or pdf). The filename is taken from the selected file. Bruno sets the
+  multipart Content-Type and boundary automatically — do not set it by hand.
+
+  Requires a valid Bearer token (run "Get Token (identity)" first).

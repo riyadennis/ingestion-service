@@ -1,0 +1,52 @@
+info:
+  name: Get Token (identity)
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{identity_url}}/login"
+  body:
+    type: none
+  auth:
+    type: basic
+    username: "{{email}}"
+    password: "{{password}}"
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        // Mint-and-store: capture the JWT so every other request can send it
+        // as {{access_token}} — no manual copy-paste needed.
+        if (res.status === 200 && res.body && res.body.access_token) {
+          var token = res.body.access_token;
+          // setEnvVar persists it into the selected environment (e.g. "local");
+          // setVar is a runtime fallback in case no environment is selected.
+          try {
+            bru.setEnvVar("access_token", token);
+          } catch (e) {
+            console.log("no environment selected, using runtime var: " + e.message);
+          }
+          bru.setVar("access_token", token);
+          console.log("access_token stored (" + token.length + " chars)");
+        } else {
+          console.log("login failed, status " + res.status);
+        }
+
+docs: |-
+  Logs in against the external identity-server (NOT this service) using HTTP
+  Basic auth and returns a JWT in the `access_token` field.
+
+  This service does not issue tokens; it validates them against identity-server
+  over gRPC. The after-response script stores `access_token` automatically, so
+  the Upload / GraphQL requests pick it up via {{access_token}} with no manual
+  copy-paste. Run this request once per session (and again when the token
+  expires). Register a user first via identity-server's own collection if these
+  credentials don't exist yet.
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
