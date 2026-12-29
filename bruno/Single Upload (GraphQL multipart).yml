@@ -1,7 +1,7 @@
 info:
   name: Single Upload (GraphQL multipart)
   type: http
-  seq: 7
+  seq: 8
 
 http:
   method: POST
@@ -23,6 +23,26 @@ http:
   auth:
     type: bearer
     token: "{{access_token}}"
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        // Capture the generated object name so "Fetch File (REST)" can read it
+        // as {{object_name}} — no manual copy-paste. The GraphQL mutation
+        // returns the name directly as data.singleUpload.
+        if (res.status === 200 && res.body && res.body.data && res.body.data.singleUpload) {
+          var name = res.body.data.singleUpload;
+          try {
+            bru.setEnvVar("object_name", name);
+          } catch (e) {
+            console.log("no environment selected, using runtime var: " + e.message);
+          }
+          bru.setVar("object_name", name);
+          console.log("object_name stored: " + name);
+        } else {
+          console.log("upload failed or no object name, status " + res.status);
+        }
 
 settings:
   encodeUrl: true

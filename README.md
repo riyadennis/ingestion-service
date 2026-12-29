@@ -119,7 +119,7 @@ The MinIO console is then available at <http://localhost:9001>.
 Upload as raw binary (`application/octet-stream`):
 
 ```bash
-curl -X POST http://localhost:9091/upload \
+curl -X POST http://localhost:8091/upload \
   -H "Authorization: Bearer <token>" \
   -H "Content-Type: image/png" \
   --data-binary @cat.png
@@ -129,7 +129,7 @@ Upload as `multipart/form-data` (filename supplied via the `X-Filename` header,
 content in the `file` field):
 
 ```bash
-curl -X POST http://localhost:9091/upload \
+curl -X POST http://localhost:8091/upload \
   -H "Authorization: Bearer <token>" \
   -H "X-Filename: cat.png" \
   -F "file=@cat.png;type=image/png"

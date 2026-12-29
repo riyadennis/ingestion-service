@@ -7,7 +7,9 @@ package graph
 
 import (
 	"context"
-	"fmt"
+	"errors"
+	"strconv"
+	"time"
 
 	"github.com/99designs/gqlgen/graphql"
 	"github.com/riyadennis/ingestion-service/app/gql/graph/generated"
@@ -40,9 +42,31 @@ func (r *mutationResolver) SingleUpload(ctx context.Context, file graphql.Upload
 	return objectName, nil
 }
 
-// FetchFile is the resolver for the FetchFile field.
+// FetchFile is the resolver for the FetchFile field. It returns the stored
+// object's contents together with the metadata attached at upload time. Auth is
+// already enforced globally by Authenticator.NeedsAuthMiddleWare, so the
+// caller's identity is guaranteed to be present on ctx by the time we get here.
 func (r *queryResolver) FetchFile(ctx context.Context, name *string) (*model.File, error) {
-	panic(fmt.Errorf("not implemented: FetchFile - FetchFile"))
+	if name == nil || *name == "" {
+		return nil, errors.New("file name is required")
+	}
+
+	fc, err := r.Resolver.Uploader.Fetch(ctx, *name)
+	if err != nil {
+		r.Logger.Errorf("failed to fetch file %q: %v", *name, err)
+		return nil, err
+	}
+
+	size := strconv.FormatInt(fc.Size, 10)
+	createAt := fc.Created.Format(time.RFC3339)
+	fileURL := r.Resolver.FileURL(*name)
+	return &model.File{
+		Size:     &size,
+		CreateAt: &createAt,
+		UserID:   &fc.UserID,
+		URL:      &fileURL,
+		Content:  &fc.Content,
+	}, nil
 }
 
 // Mutation returns generated.MutationResolver implementation.

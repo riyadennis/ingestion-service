@@ -1,0 +1,26 @@
+info:
+  name: Register REST
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: http://localhost:8095/register
+  body:
+    type: json
+    data: |-
+      {
+        "first_name": "Riya",
+        "last_name": "Dennis",
+        "email": "test1@example.com",
+        "password": "password",
+        "terms": true
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

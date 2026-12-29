@@ -4,8 +4,10 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/riyadennis/ingestion-service/business"
 	"github.com/riyadennis/ingestion-service/foundation"
 	"github.com/sirupsen/logrus"
@@ -87,4 +89,50 @@ func (u *UploadHandler) Upload(w http.ResponseWriter, r *http.Request) {
 
 	_ = foundation.JSONResponse(w, http.StatusOK,
 		fmt.Sprintf("file %q uploaded successfully as %q", fu.RealName, objectName), "")
+}
+
+/*
+Fetch streams a stored object's bytes back to the caller so it can be loaded
+directly as a link (e.g. an <img src>). Unlike the GraphQL FetchFile resolver,
+which returns metadata as JSON, this writes the raw bytes with the object's
+stored Content-Type so a browser renders it in place.
+
+The object name is taken from the {name} path segment. Auth is per-request via
+CallerID, matching the Upload handler.
+*/
+func (u *UploadHandler) Fetch(w http.ResponseWriter, r *http.Request) {
+	name := chi.URLParam(r, "name")
+	if name == "" {
+		foundation.ErrorResponse(w, http.StatusBadRequest,
+			errInvalidFile, foundation.InvalidRequest)
+		return
+	}
+
+	if _, err := u.auth.CallerID(r.Context(), r); err != nil {
+		u.Logger.Errorf("failed to fetch userID from identity server: %v", err)
+		foundation.ErrorResponse(w, http.StatusUnauthorized,
+			errAuthenicationFailed, foundation.InvalidRequest)
+		return
+	}
+
+	fc, err := u.Uploader.Fetch(r.Context(), name)
+	if err != nil {
+		u.Logger.Errorf("failed to fetch file %q: %v", name, err)
+		foundation.ErrorResponse(w, http.StatusNotFound,
+			errFetchingFile, foundation.InvalidRequest)
+		return
+	}
+
+	contentType := fc.ContentType
+	if contentType == "" {
+		contentType = "application/octet-stream"
+	}
+	// Override the router's default "application/json" so the browser renders
+	// the object (e.g. an image) rather than treating it as JSON.
+	w.Header().Set("Content-Type", contentType)
+	w.Header().Set("Content-Length", strconv.FormatInt(fc.Size, 10))
+	w.WriteHeader(http.StatusOK)
+	if _, err := w.Write([]byte(fc.Content)); err != nil {
+		u.Logger.Errorf("failed to write file %q to response: %v", name, err)
+	}
 }

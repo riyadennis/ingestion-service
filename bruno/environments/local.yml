@@ -2,19 +2,18 @@ name: local
 variables:
   - name: base_url
     value: http://localhost:8091
-    description: ""
   - name: gql_url
     value: http://localhost:8093/graphql
-    description: ""
   - name: identity_url
     value: http://localhost:8095
-    description: ""
   - name: email
-    value: test@example.com
-    description: ""
+    value: test1@example.com
   - name: password
-    value: ""
-    description: "Your local dev user's password — set this; do not commit it"
+    value: password
+    description: Your local dev user's password — set this; do not commit it
+  - name: object_name
+    value: bc903bc3c0de32eb1179726685f28e54.jpeg
+    description: Auto-populated by the Upload requests' after-response scripts; read by Fetch File (REST)
   - name: access_token
-    value: ""
-    description: "Auto-populated by the Get Token (identity) after-response script"
+    value: eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbWFpbCI6InRlc3QxQGV4YW1wbGUuY29tIiwicm9sZSI6InVzZXIiLCJpc3MiOiJvcGVuIHNvdXJjZSIsInN1YiI6ImQwMjI0MDNiLTQwNjgtNDQzOC1hYWRhLTNiZjBhMmViMmY3NSIsImF1ZCI6WyJwYmFjIl0sImV4cCI6MTc5ODU3NTAyMCwiaWF0IjoxNzk4NTcxNDIwfQ.OzVMV534TMT_RuJr5c6WEtTa_TXEcsY64S0e7ulb28VLViM2rwh8DrYZIFtTOLkrIBs_3U0FNgWTCGjHROW4aO8A3-9TJeb4WomG-cJWtNgymtj7w2huyt0YSxiARIGeChrlZn2Bss4MmXb4tGi4_j6-7-_Ah2aP8XviToGnafULknK4TXcaG1qnN9p9CqSgiF-j1FzvUDnZboKW7fTn6LBUm1fDWw8S3t9KFkLAFTLHn9adwZ0foWGxWjWvAuB0Ylse3X2T8N4e5a3-Pga08GqBq_SopDA7ZAUV-vMVSoa1TnZRnku-YdKLzKg3uhaQ177-KEklywvZMKpjJ7efLw
+    description: Auto-populated by the Get Token (identity) after-response script

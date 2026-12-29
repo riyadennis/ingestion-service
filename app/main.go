@@ -6,9 +6,9 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/riyadennis/ingestion-service/business"
 	"github.com/riyadennis/ingestion-service/app/gql/graph"
 	"github.com/riyadennis/ingestion-service/app/server"
+	"github.com/riyadennis/ingestion-service/business"
 	"github.com/riyadennis/ingestion-service/storage"
 	"github.com/sirupsen/logrus"
 	"github.com/spf13/cobra"
@@ -63,6 +63,7 @@ func main() {
 				business.NewBucketUpload(client, cf.BucketName),
 				auth,
 				os.Getenv("GQL_PORT"),
+				os.Getenv("REST_PUBLIC_URL"),
 			)
 			signal.Notify(gqlServer.ShutDown, os.Interrupt, syscall.SIGTERM)
 			err = gqlServer.Start(os.Getenv("GQL_PORT"))

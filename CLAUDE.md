@@ -107,6 +107,11 @@ All config is read from the environment (see `mise.local.toml` for local values)
   auto-created on startup via `Config.MakeBucket`).
 - `REST_PORT`, `GQL_PORT` — listen ports (must be 1024–65535; validated for REST).
 - `IDENTITY_URL` — identity-server gRPC address.
+- `REST_PUBLIC_URL` — public base URL of the REST server (e.g.
+  `http://localhost:8091`), read by the GraphQL `gql-server` only. The GraphQL
+  `FetchFile` resolver uses it to build `File.URL`, the absolute link to the REST
+  `/files/{name}` endpoint. If unset, `File.URL` falls back to a host-relative
+  `/files/{name}` path.
 
 ## Testing conventions
 

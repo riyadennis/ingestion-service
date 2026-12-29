@@ -21,12 +21,20 @@ import (
 // mockStorage implements business.Storage so the resolver's upload path can run
 // without a real MinIO client.
 type mockStorage struct {
-	err error
+	err    error
+	getErr error
 }
 
 func (m *mockStorage) FPutObject(_ context.Context, _,
 	_, _ string, _ minio.PutObjectOptions) (minio.UploadInfo, error) {
 	return minio.UploadInfo{}, m.err
+}
+
+// GetObject satisfies the Storage seam for the FetchFile resolver. Only the
+// error path is reachable here because *minio.Object cannot be faked.
+func (m *mockStorage) GetObject(_ context.Context, _,
+	_ string, _ minio.GetObjectOptions) (*minio.Object, error) {
+	return nil, m.getErr
 }
 
 // mockIdentityClient stubs the identity-server so an authenticated context can
@@ -107,7 +115,7 @@ func TestSingleUpload(t *testing.T) {
 	content := []byte("fake image bytes")
 	for _, scenario := range scenarios {
 		t.Run(scenario.name, func(t *testing.T) {
-			resolver := NewResolver(logger, business.NewBucketUpload(scenario.storage, "test"))
+			resolver := NewResolver(logger, business.NewBucketUpload(scenario.storage, "test"), "http://localhost:8091")
 			upload := graphql.Upload{
 				File:        bytes.NewReader(content),
 				Filename:    "photo.png",
@@ -127,6 +135,83 @@ func TestSingleUpload(t *testing.T) {
 			if scenario.expectEmpty {
 				assert.Empty(t, objectName)
 			}
+		})
+	}
+}
+
+func TestFileURL(t *testing.T) {
+	scenarios := []struct {
+		name    string
+		baseURL string
+		object  string
+		want    string
+	}{
+		{
+			name:    "joins base and object name",
+			baseURL: "http://localhost:8091",
+			object:  "abc123.png",
+			want:    "http://localhost:8091/files/abc123.png",
+		},
+		{
+			name:    "trims a trailing slash on the base",
+			baseURL: "http://localhost:8091/",
+			object:  "abc123.png",
+			want:    "http://localhost:8091/files/abc123.png",
+		},
+		{
+			name:    "empty base yields a host-relative path",
+			baseURL: "",
+			object:  "abc123.png",
+			want:    "/files/abc123.png",
+		},
+		{
+			name:    "path-escapes the object name",
+			baseURL: "http://localhost:8091",
+			object:  "a b/c.png",
+			want:    "http://localhost:8091/files/a%20b%2Fc.png",
+		},
+	}
+	for _, scenario := range scenarios {
+		t.Run(scenario.name, func(t *testing.T) {
+			r := &Resolver{FileBaseURL: scenario.baseURL}
+			assert.Equal(t, scenario.want, r.FileURL(scenario.object))
+		})
+	}
+}
+
+func TestFetchFile(t *testing.T) {
+	name := "object.png"
+	empty := ""
+	scenarios := []struct {
+		name    string
+		argName *string
+		storage business.Storage
+	}{
+		{
+			name:    "nil name is rejected",
+			argName: nil,
+			storage: &mockStorage{},
+		},
+		{
+			name:    "empty name is rejected",
+			argName: &empty,
+			storage: &mockStorage{},
+		},
+		{
+			name:    "storage error is propagated",
+			argName: &name,
+			storage: &mockStorage{getErr: errors.New("object not found")},
+		},
+	}
+	logger := logrus.New()
+	for _, scenario := range scenarios {
+		t.Run(scenario.name, func(t *testing.T) {
+			resolver := NewResolver(logger, business.NewBucketUpload(scenario.storage, "test"), "http://localhost:8091")
+
+			file, err := resolver.Query().FetchFile(context.Background(), scenario.argName)
+
+			assert.Error(t, err)
+			assert.Nil(t, file)
 		})
 	}
 }

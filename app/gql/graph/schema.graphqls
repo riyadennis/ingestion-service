@@ -4,6 +4,8 @@ type File {
     Size: String
     CreateAt: String
     UserID: String
+    "URL is an absolute link to the REST /files/{name} endpoint that streams the raw bytes with the correct Content-Type (use this to render images)."
+    URL: String
     Content: String
 }
 "The `Query` type, represents all of the entry points into our object graph."

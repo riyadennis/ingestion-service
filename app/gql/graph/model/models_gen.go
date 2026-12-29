@@ -6,7 +6,9 @@ type File struct {
 	Size     *string `json:"Size,omitempty"`
 	CreateAt *string `json:"CreateAt,omitempty"`
 	UserID   *string `json:"UserID,omitempty"`
-	Content  *string `json:"Content,omitempty"`
+	// URL is an absolute link to the REST /files/{name} endpoint that streams the raw bytes with the correct Content-Type (use this to render images).
+	URL     *string `json:"URL,omitempty"`
+	Content *string `json:"Content,omitempty"`
 }
 
 // The `Mutation` type, represents all updates we can make to our data.
