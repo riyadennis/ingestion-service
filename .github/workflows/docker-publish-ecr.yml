@@ -1,0 +1,85 @@
+name: Build and Push Docker Image to ECR Public
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+# OIDC requires id-token: write so GitHub can mint a token for AWS to trust.
+# contents: read is the minimum needed to check out the repo.
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  ecr-public:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+
+      # ECR Public's API lives only in us-east-1, so credentials must target it.
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+
+      - name: Log in to Amazon ECR Public
+        id: login-ecr-public
+        uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2
+        with:
+          registry-type: public
+
+      - name: Extract metadata for REST image
+        id: meta-rest
+        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5
+        with:
+          images: public.ecr.aws/${{ vars.ECR_PUBLIC_ALIAS }}/ingestion-rest-service
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest
+
+      - name: Build and push REST Docker image
+        uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5
+        with:
+          context: .
+          file: ./Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta-rest.outputs.tags }}
+          labels: ${{ steps.meta-rest.outputs.labels }}
+
+      - name: Extract metadata for GQL image
+        id: meta-gql
+        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5
+        with:
+          images: public.ecr.aws/${{ vars.ECR_PUBLIC_ALIAS }}/ingestion-gql-service
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest
+
+      # Same Dockerfile as REST; SERVER_CMD selects the gql-server subcommand.
+      - name: Build and push GQL Docker image
+        uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5
+        with:
+          context: .
+          file: ./Dockerfile
+          build-args: |
+            SERVER_CMD=gql-server
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta-gql.outputs.tags }}
+          labels: ${{ steps.meta-gql.outputs.labels }}
+
+      - name: Image digest
+        run: echo "Images pushed to ECR Public successfully"
