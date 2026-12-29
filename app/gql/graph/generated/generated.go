@@ -40,6 +40,7 @@ type ComplexityRoot struct {
 		Content  func(childComplexity int) int
 		CreateAt func(childComplexity int) int
 		Size     func(childComplexity int) int
+		URL      func(childComplexity int) int
 		UserID   func(childComplexity int) int
 	}
 
@@ -96,6 +97,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.File.Size(childComplexity), true
+	case "File.URL":
+		if e.ComplexityRoot.File.URL == nil {
+			break
+		}
+
+		return e.ComplexityRoot.File.URL(childComplexity), true
 	case "File.UserID":
 		if e.ComplexityRoot.File.UserID == nil {
 			break
@@ -229,6 +236,8 @@ type File {
     Size: String
     CreateAt: String
     UserID: String
+    "URL is an absolute link to the REST /files/{name} endpoint that streams the raw bytes with the correct Content-Type (use this to render images)."
+    URL: String
     Content: String
 }
 "The ` + "`" + `Query` + "`" + ` type, represents all of the entry points into our object graph."
@@ -438,6 +447,35 @@ func (ec *executionContext) fieldContext_File_UserID(_ context.Context, field gr
 	return fc, nil
 }
 
+func (ec *executionContext) _File_URL(ctx context.Context, field graphql.CollectedField, obj *model.File) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_File_URL,
+		func(ctx context.Context) (any, error) {
+			return obj.URL, nil
+		},
+		nil,
+		ec.marshalOString2ᚖstring,
+		true,
+		false,
+	)
+}
+
+func (ec *executionContext) fieldContext_File_URL(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "File",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _File_Content(ctx context.Context, field graphql.CollectedField, obj *model.File) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -539,6 +577,8 @@ func (ec *executionContext) fieldContext_Query_FetchFile(ctx context.Context, fi
 				return ec.fieldContext_File_CreateAt(ctx, field)
 			case "UserID":
 				return ec.fieldContext_File_UserID(ctx, field)
+			case "URL":
+				return ec.fieldContext_File_URL(ctx, field)
 			case "Content":
 				return ec.fieldContext_File_Content(ctx, field)
 			}
@@ -2200,6 +2240,8 @@ func (ec *executionContext) _File(ctx context.Context, sel ast.SelectionSet, obj
 			out.Values[i] = ec._File_CreateAt(ctx, field, obj)
 		case "UserID":
 			out.Values[i] = ec._File_UserID(ctx, field, obj)
+		case "URL":
+			out.Values[i] = ec._File_URL(ctx, field, obj)
 		case "Content":
 			out.Values[i] = ec._File_Content(ctx, field, obj)
 		default:

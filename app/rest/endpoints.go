@@ -15,6 +15,9 @@ const (
 	// UploadEndpoint is to upload files
 	UploadEndpoint = "/upload"
 
+	// FetchEndpoint streams a stored object's bytes by its object name.
+	FetchEndpoint = "/files/{name}"
+
 	// LivenessEndPoint is for kubernetes to check when to restart the container
 	LivenessEndPoint = "/liveness"
 
@@ -49,7 +52,9 @@ func LoadRESTEndpoints(logger *logrus.Logger, bu *business.BucketUpload, auth *b
 	r.Get(LivenessEndPoint, Liveness)
 	r.Get(ReadinessEndPoint, Ready)
 
-	r.Post(UploadEndpoint, NewUploader(logger, bu, auth).Upload)
+	handler := NewUploader(logger, bu, auth)
+	r.Post(UploadEndpoint, handler.Upload)
+	r.Get(FetchEndpoint, handler.Fetch)
 
 	return r
 }

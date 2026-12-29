@@ -1,7 +1,7 @@
 info:
   name: GraphQL Fetch File
   type: graphql
-  seq: 6
+  seq: 7
 
 graphql:
   method: POST
@@ -16,12 +16,13 @@ graphql:
           Size
           CreateAt
           UserID
+          URL
           Content
         }
       }
     variables: |-
       {
-        "name": "sample.doc"
+        "name": "{{object_name}}"
       }
   auth:
     type: bearer
@@ -35,7 +36,12 @@ settings:
   forwardAuthorizationHeader: true
 
 docs: |-
-  Declared in schema.graphqls but NOT implemented — the resolver still panics
-  with "not implemented", so this request currently returns an error. Included
-  for completeness of the schema; it will start working once the FetchFile
-  resolver is implemented.
+  Returns a stored object's metadata (Size, CreateAt, UserID) plus its Content
+  as a JSON string. Set `name` to the generated object name an upload returned
+  (a 32-char hex name plus extension), not the original filename.
+
+  Content is returned as a JSON string, so this is best for text/metadata; for
+  images and other binary, use "Fetch File (REST)", which streams the raw bytes
+  with the correct Content-Type so they render directly.
+
+  Requires a valid Bearer token (run "Get Token (identity)" first).

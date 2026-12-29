@@ -7,6 +7,8 @@ import (
 	"errors"
 	"io"
 	"os"
+	"strings"
+	"time"
 
 	"github.com/minio/minio-go/v7"
 )
@@ -26,6 +28,12 @@ var (
 type Storage interface {
 	FPutObject(ctx context.Context, bucketName,
 		objectName, filePath string, opts minio.PutObjectOptions) (minio.UploadInfo, error)
+	// GetObject mirrors (*minio.Client).GetObject so the real client satisfies
+	// this interface directly. The returned *minio.Object is a lazy reader: the
+	// request is not made (and a missing-object error not surfaced) until its
+	// first Read/Stat call.
+	GetObject(ctx context.Context, bucketName,
+		objectName string, opts minio.GetObjectOptions) (*minio.Object, error)
 }
 
 type BucketUpload struct {
@@ -103,6 +111,73 @@ func (f *FileUpload) Upload(ctx context.Context, storage Storage, bucketName str
 	}
 
 	return generatedFileName, nil
+}
+
+// FileContent is a stored object's bytes together with the metadata that was
+// attached when it was uploaded.
+type FileContent struct {
+	// RealName is the original filename the caller uploaded (from the
+	// "fileName" user-metadata), not the generated object name.
+	RealName string
+	// UserID is the uploader resolved by the identity-server at upload time.
+	UserID string
+	// ContentType is the stored MIME type, used to set the response
+	// Content-Type so a browser renders the object (e.g. an image) correctly.
+	ContentType string
+	// Content is the raw object bytes as a string.
+	Content string
+	Size    int64
+	Created time.Time
+}
+
+// Fetch downloads an object and its metadata from the bucket. It is thin glue
+// over the Storage seam: GetObject is lazy, so Stat is what actually performs
+// the request and surfaces a missing-object error. newFileContent holds the
+// testable mapping; this method stays small because *minio.Object cannot be
+// constructed in a unit test.
+func (b *BucketUpload) Fetch(ctx context.Context, objectName string) (*FileContent, error) {
+	obj, err := b.Storage.GetObject(ctx, b.BucketName, objectName, minio.GetObjectOptions{})
+	if err != nil {
+		return nil, err
+	}
+	defer obj.Close()
+
+	info, err := obj.Stat()
+	if err != nil {
+		return nil, err
+	}
+	return newFileContent(obj, info)
+}
+
+// newFileContent reads an object's bytes and maps its ObjectInfo into a
+// FileContent. Kept pure (plain io.Reader + ObjectInfo) so it is unit-testable
+// without a live MinIO server.
+func newFileContent(r io.Reader, info minio.ObjectInfo) (*FileContent, error) {
+	data, err := io.ReadAll(r)
+	if err != nil {
+		return nil, err
+	}
+	return &FileContent{
+		RealName:    metaValue(info.UserMetadata, "fileName"),
+		UserID:      metaValue(info.UserMetadata, "userID"),
+		ContentType: info.ContentType,
+		Content:     string(data),
+		Size:        info.Size,
+		Created:     info.LastModified,
+	}, nil
+}
+
+// metaValue looks up a user-metadata value case-insensitively. MinIO strips the
+// "X-Amz-Meta-" prefix on read but HTTP header canonicalisation re-cases the
+// key (e.g. "fileName" comes back as "Filename"), so an exact-match lookup
+// would silently miss.
+func metaValue(meta map[string]string, key string) string {
+	for k, v := range meta {
+		if strings.EqualFold(k, key) {
+			return v
+		}
+	}
+	return ""
 }
 
 func generateSafeFilename(originalName, contentType string) string {

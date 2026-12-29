@@ -7,9 +7,13 @@ STORAGE_USE_SSL     = false
 STORAGE_ACCESS_KEY        = "admin"
 STORAGE_SECRET_KEY   = "password123"
 STORAGE_BUCKET_NAME   = "test"
-REST_PORT       = 9091
-GQL_PORT   = 9092
+REST_PORT       = 8091
+GQL_PORT   = 8093
 IDENTITY_URL= "localhost:8096"
+# Public base URL of the REST server, used by the GraphQL FetchFile resolver to
+# build File.URL (the link that streams an image's bytes). Must be the address a
+# client actually reaches the REST server on — set it to match your Bruno base_url.
+REST_PUBLIC_URL = "http://localhost:8091"
 [tasks.dev]
 description = "Start all services via process-compose"
 run = "process-compose -f .process-compose.yaml up"

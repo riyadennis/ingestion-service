@@ -16,8 +16,8 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
-	"github.com/riyadennis/ingestion-service/business"
 	"github.com/riyadennis/ingestion-service/app/gql/graph/generated"
+	"github.com/riyadennis/ingestion-service/business"
 	"github.com/sirupsen/logrus"
 )
 
@@ -36,8 +36,8 @@ type Server struct {
 	ShutDown chan os.Signal
 }
 
-func NewServer(logger *logrus.Logger, bu *business.BucketUpload, auth *business.Authenticator, port string) *Server {
-	resolver := NewResolver(logger, bu)
+func NewServer(logger *logrus.Logger, bu *business.BucketUpload, auth *business.Authenticator, port, fileBaseURL string) *Server {
+	resolver := NewResolver(logger, bu, fileBaseURL)
 	srv := handler.New(generated.NewExecutableSchema(
 		generated.Config{
 			Resolvers: resolver,

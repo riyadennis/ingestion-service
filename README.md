@@ -1,6 +1,6 @@
 # ingestion-service
 
-![Coverage](https://img.shields.io/badge/Coverage-77.3%25-brightgreen)
+![Coverage](https://img.shields.io/badge/Coverage-75.2%25-brightgreen)
 
 A Go file-ingestion service that accepts file uploads over **two independent
 transports** and stores them in S3-compatible object storage (MinIO, S3, GCS,
@@ -119,7 +119,7 @@ The MinIO console is then available at <http://localhost:9001>.
 Upload as raw binary (`application/octet-stream`):
 
 ```bash
-curl -X POST http://localhost:9091/upload \
+curl -X POST http://localhost:8091/upload \
   -H "Authorization: Bearer <token>" \
   -H "Content-Type: image/png" \
   --data-binary @cat.png
@@ -129,7 +129,7 @@ Upload as `multipart/form-data` (filename supplied via the `X-Filename` header,
 content in the `file` field):
 
 ```bash
-curl -X POST http://localhost:9091/upload \
+curl -X POST http://localhost:8091/upload \
   -H "Authorization: Bearer <token>" \
   -H "X-Filename: cat.png" \
   -F "file=@cat.png;type=image/png"

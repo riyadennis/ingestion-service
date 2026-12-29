@@ -1,13 +1,11 @@
 info:
   name: Get Token (identity)
   type: http
-  seq: 1
+  seq: 2
 
 http:
   method: POST
   url: "{{identity_url}}/login"
-  body:
-    type: none
   auth:
     type: basic
     username: "{{email}}"
@@ -34,6 +32,13 @@ runtime:
           console.log("login failed, status " + res.status);
         }
 
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
 docs: |-
   Logs in against the external identity-server (NOT this service) using HTTP
   Basic auth and returns a JWT in the `access_token` field.
@@ -44,9 +49,3 @@ docs: |-
   copy-paste. Run this request once per session (and again when the token
   expires). Register a user first via identity-server's own collection if these
   credentials don't exist yet.
-
-settings:
-  encodeUrl: true
-  timeout: 0
-  followRedirects: true
-  maxRedirects: 5

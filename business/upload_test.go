@@ -7,6 +7,7 @@ import (
 	"io"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/minio/minio-go/v7"
 	"github.com/stretchr/testify/assert"
@@ -17,6 +18,7 @@ import (
 type mockStorage struct {
 	uploadInfo minio.UploadInfo
 	err        error
+	getErr     error
 	gotObject  string
 	gotBucket  string
 }
@@ -26,6 +28,14 @@ func (m *mockStorage) FPutObject(_ context.Context, bucketName,
 	m.gotBucket = bucketName
 	m.gotObject = objectName
 	return m.uploadInfo, m.err
+}
+
+// GetObject satisfies the Storage seam. A happy-path *minio.Object cannot be
+// constructed outside the client, so the mock only exercises the error path;
+// Fetch's success path is covered by newFileContent's own test.
+func (m *mockStorage) GetObject(_ context.Context, _,
+	_ string, _ minio.GetObjectOptions) (*minio.Object, error) {
+	return nil, m.getErr
 }
 
 func TestUpload(t *testing.T) {
@@ -116,6 +126,59 @@ func TestUpload(t *testing.T) {
 			assert.Equal(t, "test", scenario.storage.gotBucket)
 		})
 	}
+}
+
+func TestNewFileContent(t *testing.T) {
+	created := time.Date(2026, time.December, 29, 10, 0, 0, 0, time.UTC)
+	info := minio.ObjectInfo{
+		Size:         5,
+		ContentType:  "image/png",
+		LastModified: created,
+		// Keys arrive case-mangled from MinIO/HTTP canonicalisation; metaValue
+		// must still find them.
+		UserMetadata: map[string]string{
+			"Filename": "original.png",
+			"Userid":   "user-1",
+		},
+	}
+
+	fc, err := newFileContent(strings.NewReader("hello"), info)
+
+	assert.NoError(t, err)
+	assert.Equal(t, "hello", fc.Content)
+	assert.Equal(t, int64(5), fc.Size)
+	assert.Equal(t, "original.png", fc.RealName)
+	assert.Equal(t, "user-1", fc.UserID)
+	assert.Equal(t, "image/png", fc.ContentType)
+	assert.Equal(t, created, fc.Created)
+}
+
+func TestMetaValue(t *testing.T) {
+	meta := map[string]string{"Filename": "a.png", "Userid": "user-1"}
+	scenarios := []struct {
+		name string
+		key  string
+		want string
+	}{
+		{name: "case-insensitive fileName", key: "fileName", want: "a.png"},
+		{name: "case-insensitive userID", key: "userID", want: "user-1"},
+		{name: "missing key returns empty", key: "nope", want: ""},
+	}
+	for _, scenario := range scenarios {
+		t.Run(scenario.name, func(t *testing.T) {
+			assert.Equal(t, scenario.want, metaValue(meta, scenario.key))
+		})
+	}
+}
+
+func TestFetchStorageError(t *testing.T) {
+	storage := &mockStorage{getErr: errors.New("object not found")}
+	bu := NewBucketUpload(storage, "test")
+
+	fc, err := bu.Fetch(context.Background(), "missing.png")
+
+	assert.Nil(t, fc)
+	assert.EqualError(t, err, "object not found")
 }
 
 func TestGenerateSafeFilename(t *testing.T) {
