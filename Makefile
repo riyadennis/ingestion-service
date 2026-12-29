@@ -1,7 +1,7 @@
 .PHONY: generate build test lint run-rest run-gql diagrams
 
-# generate regenerates the gqlgen GraphQL server code from graph/schema.graphqls.
-# graph/generated/* and graph/model/models_gen.go are produced here — do not hand-edit them.
+# generate regenerates the gqlgen GraphQL server code from app/gql/graph/schema.graphqls.
+# app/gql/graph/generated/* and app/gql/graph/model/models_gen.go are produced here — do not hand-edit them.
 generate:
 	go run github.com/99designs/gqlgen generate
 
@@ -15,10 +15,10 @@ lint:
 	golangci-lint run
 
 run-rest:
-	go run cmd/main.go rest-server
+	go run app/main.go rest-server
 
 run-gql:
-	go run cmd/main.go gql-server
+	go run app/main.go gql-server
 
 # diagrams re-renders the docs/*.excalidraw sources to their committed PNGs so
 # the README images stay in sync after editing a diagram. Requires `uv` and the

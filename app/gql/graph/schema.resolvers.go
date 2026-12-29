@@ -10,9 +10,9 @@ import (
 	"fmt"
 
 	"github.com/99designs/gqlgen/graphql"
+	"github.com/riyadennis/ingestion-service/app/gql/graph/generated"
+	"github.com/riyadennis/ingestion-service/app/gql/graph/model"
 	"github.com/riyadennis/ingestion-service/business"
-	"github.com/riyadennis/ingestion-service/graph/generated"
-	"github.com/riyadennis/ingestion-service/graph/model"
 )
 
 // SingleUpload is the resolver for the singleUpload field.

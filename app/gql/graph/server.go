@@ -17,7 +17,7 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
 	"github.com/riyadennis/ingestion-service/business"
-	"github.com/riyadennis/ingestion-service/graph/generated"
+	"github.com/riyadennis/ingestion-service/app/gql/graph/generated"
 	"github.com/sirupsen/logrus"
 )
 

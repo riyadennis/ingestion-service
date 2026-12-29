@@ -6,7 +6,7 @@ Guidance for working in this repository.
 
 A Go file-ingestion service that accepts file uploads over **two independent
 transports** and stores them in S3-compatible object storage (MinIO). A single
-binary (`cmd/main.go`) exposes both transports as `cobra` subcommands:
+binary (`app/main.go`) exposes both transports as `cobra` subcommands:
 
 - `ingestion rest-server` — chi-based REST API, uploads via `POST /upload`
 - `ingestion gql-server`   — gqlgen GraphQL API, uploads via the `singleUpload` mutation
@@ -21,17 +21,17 @@ mise run dev     # bring up MinIO + both servers via process-compose
 mise run test    # go test ./...
 mise run lint    # golangci-lint run
 
-make generate    # regenerate gqlgen code from graph/schema.graphqls
+make generate    # regenerate gqlgen code from app/gql/graph/schema.graphqls
 make build       # go build ./...
 make test        # go test ./...
 make lint        # golangci-lint run
-make run-rest    # go run cmd/main.go rest-server
-make run-gql     # go run cmd/main.go gql-server
+make run-rest    # go run app/main.go rest-server
+make run-gql     # go run app/main.go gql-server
 
-go run cmd/main.go rest-server   # REST only (needs MinIO + identity running)
-go run cmd/main.go gql-server    # GraphQL only
+go run app/main.go rest-server   # REST only (needs MinIO + identity running)
+go run app/main.go gql-server    # GraphQL only
 go test ./...                    # run all tests
-go test -run TestUpload ./rest/  # single test
+go test -run TestUpload ./app/rest/  # single test
 ```
 
 Local MinIO for development (or use `mise run dev`, which starts it in Docker):
@@ -47,14 +47,16 @@ docker run -d -p 9000:9000 -p 9001:9001 --name minio \
 
 Packages are layered; dependencies point downward. Respect this when adding code:
 
-- `cmd/`        — composition root: builds the storage client, identity gRPC
-                  client, and `BucketUpload`, then wires them into whichever
-                  server the subcommand selects. All DI happens here.
-- `server/`     — REST HTTP server lifecycle (timeouts, graceful shutdown, port validation).
-- `graph/`      — GraphQL server lifecycle + gqlgen code. `schema.graphqls` is
-                  the source of truth; `graph/generated/` and
-                  `graph/model/models_gen.go` are **generated** (`make generate`) — do not hand-edit.
-- `rest/`       — chi router, upload handler, k8s liveness/readiness probes.
+- `app/`            — composition root (`app/main.go`): builds the storage client,
+                  identity gRPC client, and `BucketUpload`, then wires them into
+                  whichever server the subcommand selects. All DI happens here.
+                  The transports live under it (`app/rest`, `app/server`,
+                  `app/gql/graph`), mirroring identity-server's layout.
+- `app/server/`     — REST HTTP server lifecycle (timeouts, graceful shutdown, port validation).
+- `app/gql/graph/`  — GraphQL server lifecycle + gqlgen code. `schema.graphqls` is
+                  the source of truth; `app/gql/graph/generated/` and
+                  `app/gql/graph/model/models_gen.go` are **generated** (`make generate`) — do not hand-edit.
+- `app/rest/`       — chi router, upload handler, k8s liveness/readiness probes.
 - `business/`   — transport-agnostic core: `FileUpload.Upload`, request parsing
                   (`HandleFormData`/`HandleBinaryData`), filename sanitization,
                   the `Authenticator` identity module (`identity.go`), and the
@@ -81,7 +83,7 @@ interface, not on `*minio.Client`, in business/handler code.
 ## Authentication
 
 There is no local user store. Auth is a single deep module,
-`business.Authenticator`, built once in `cmd/` from the identity gRPC client
+`business.Authenticator`, built once in `app/` from the identity gRPC client
 (`business.NewAuthenticator`) and threaded into both transports. Configure the
 identity-server target with the `IDENTITY_URL` env var.
 
@@ -115,8 +117,8 @@ All config is read from the environment (see `mise.local.toml` for local values)
 
 ## Conventions & gotchas
 
-- Never hand-edit generated gqlgen files (`graph/generated/*`,
-  `graph/model/models_gen.go`); change `schema.graphqls` and run `make generate`.
+- Never hand-edit generated gqlgen files (`app/gql/graph/generated/*`,
+  `app/gql/graph/model/models_gen.go`); change `schema.graphqls` and run `make generate`.
 - `graph.Query.FetchFile` is declared in the schema but the resolver still
   `panic`s with "not implemented" — it is a stub.
 - Add new allowed upload types to `business.AllowedTypes` **and** the

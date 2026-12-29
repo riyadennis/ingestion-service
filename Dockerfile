@@ -10,7 +10,7 @@ ARG TARGETARCH
 RUN go mod download
 
 
-RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -mod=readonly -v -o ingestion-server ./cmd/main.go
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -mod=readonly -v -o ingestion-server ./app/main.go
 
 FROM alpine:3.23
 
