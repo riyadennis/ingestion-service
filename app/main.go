@@ -7,8 +7,8 @@ import (
 	"syscall"
 
 	"github.com/riyadennis/ingestion-service/business"
-	"github.com/riyadennis/ingestion-service/graph"
-	"github.com/riyadennis/ingestion-service/server"
+	"github.com/riyadennis/ingestion-service/app/gql/graph"
+	"github.com/riyadennis/ingestion-service/app/server"
 	"github.com/riyadennis/ingestion-service/storage"
 	"github.com/sirupsen/logrus"
 	"github.com/spf13/cobra"

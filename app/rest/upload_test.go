@@ -127,13 +127,13 @@ func TestUpload(t *testing.T) {
 func requestWithFile(t *testing.T) *http.Request {
 	var buf bytes.Buffer
 	writer := multipart.NewWriter(&buf)
-	file, err := os.Open("../testdata/test.txt")
+	file, err := os.Open("../../testdata/test.txt")
 	assert.NoError(t, err)
 	defer func() {
 		err = file.Close()
 		assert.NoError(t, err)
 	}()
-	fileW, err := writer.CreateFormFile("file", "../testdata/test.txt")
+	fileW, err := writer.CreateFormFile("file", "../../testdata/test.txt")
 	assert.NoError(t, err)
 	_, err = io.Copy(fileW, file)
 	assert.NoError(t, err)

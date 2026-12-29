@@ -89,8 +89,8 @@ mise run dev
 To run a single transport (needs MinIO + identity-server reachable):
 
 ```bash
-go run cmd/main.go rest-server   # REST only
-go run cmd/main.go gql-server    # GraphQL only
+go run app/main.go rest-server   # REST only
+go run app/main.go gql-server    # GraphQL only
 # or:
 make run-rest
 make run-gql
@@ -153,13 +153,13 @@ Send the bearer token in the `Authorization` header, as with REST.
 make build       # go build ./...
 make test        # go test ./...
 make lint        # golangci-lint run
-make generate    # regenerate gqlgen code from graph/schema.graphqls
+make generate    # regenerate gqlgen code from app/gql/graph/schema.graphqls
 make diagrams    # re-render docs/*.excalidraw to the committed PNGs
 
 mise run test    # go test ./...
 mise run lint    # golangci-lint run
 
-go test -run TestUpload ./rest/   # run a single test
+go test -run TestUpload ./app/rest/   # run a single test
 ```
 
 > `make diagrams` keeps the README images in sync after you edit a diagram
@@ -167,16 +167,16 @@ go test -run TestUpload ./rest/   # run a single test
 > script from the `excalidraw-diagram` skill; override its location with
 > `make diagrams RENDER=/path/to/render_excalidraw.py`.
 
-> `graph/schema.graphqls` is the source of truth for the GraphQL API.
-> `graph/generated/*` and `graph/model/models_gen.go` are **generated** by
-> `make generate` — do not hand-edit them.
+> `app/gql/graph/schema.graphqls` is the source of truth for the GraphQL API.
+> `app/gql/graph/generated/*` and `app/gql/graph/model/models_gen.go` are
+> **generated** by `make generate` — do not hand-edit them.
 
 ## Project layout
 
-- **`cmd/`** — composition root: builds the storage/identity clients and wires each server.
-- **`server/`** — REST HTTP server lifecycle (timeouts, graceful shutdown, port validation).
-- **`graph/`** — GraphQL server lifecycle + gqlgen code.
-- **`rest/`** — chi router, upload handler, liveness/readiness probes.
+- **`app/`** — composition root (`app/main.go`): builds the storage/identity clients and wires each server. Transports live under it.
+- **`app/server/`** — REST HTTP server lifecycle (timeouts, graceful shutdown, port validation).
+- **`app/gql/graph/`** — GraphQL server lifecycle + gqlgen code.
+- **`app/rest/`** — chi router, upload handler, liveness/readiness probes.
 - **`business/`** — transport-agnostic core: upload logic, request parsing, auth, gRPC client.
 - **`storage/`** — thin MinIO/S3 config + client wrapper.
 - **`foundation/`** — shared HTTP response + error envelope types.

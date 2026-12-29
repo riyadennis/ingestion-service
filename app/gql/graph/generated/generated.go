@@ -13,7 +13,7 @@ import (
 	"github.com/99designs/gqlgen/graphql"
 	"github.com/99designs/gqlgen/graphql/introspection"
 	"github.com/99designs/gqlgen/plugin/federation/fedruntime"
-	"github.com/riyadennis/ingestion-service/graph/model"
+	"github.com/riyadennis/ingestion-service/app/gql/graph/model"
 	gqlparser "github.com/vektah/gqlparser/v2"
 	"github.com/vektah/gqlparser/v2/ast"
 )
@@ -241,7 +241,7 @@ type Mutation {
     "singleUpload stores the file and returns the generated object name it was stored under."
     singleUpload(file: Upload!): String!
 }`, BuiltIn: false},
-	{Name: "../../federation/directives.graphql", Input: `
+	{Name: "../../../../federation/directives.graphql", Input: `
 	directive @key(fields: _FieldSet!) repeatable on OBJECT | INTERFACE
 	directive @requires(fields: _FieldSet!) on FIELD_DEFINITION
 	directive @provides(fields: _FieldSet!) on FIELD_DEFINITION
@@ -250,7 +250,7 @@ type Mutation {
 	scalar _Any
 	scalar _FieldSet
 `, BuiltIn: true},
-	{Name: "../../federation/entity.graphql", Input: `
+	{Name: "../../../../federation/entity.graphql", Input: `
 type _Service {
   sdl: String
 }
@@ -519,7 +519,7 @@ func (ec *executionContext) _Query_FetchFile(ctx context.Context, field graphql.
 			return ec.Resolvers.Query().FetchFile(ctx, fc.Args["Name"].(*string))
 		},
 		nil,
-		ec.marshalOFile2ᚖgithubᚗcomᚋriyadennisᚋingestionᚑserviceᚋgraphᚋmodelᚐFile,
+		ec.marshalOFile2ᚖgithubᚗcomᚋriyadennisᚋingestionᚑserviceᚋappᚋgqlᚋgraphᚋmodelᚐFile,
 		true,
 		false,
 	)
@@ -2975,7 +2975,7 @@ func (ec *executionContext) marshalOBoolean2ᚖbool(ctx context.Context, sel ast
 	return res
 }
 
-func (ec *executionContext) marshalOFile2ᚖgithubᚗcomᚋriyadennisᚋingestionᚑserviceᚋgraphᚋmodelᚐFile(ctx context.Context, sel ast.SelectionSet, v *model.File) graphql.Marshaler {
+func (ec *executionContext) marshalOFile2ᚖgithubᚗcomᚋriyadennisᚋingestionᚑserviceᚋappᚋgqlᚋgraphᚋmodelᚐFile(ctx context.Context, sel ast.SelectionSet, v *model.File) graphql.Marshaler {
 	if v == nil {
 		return graphql.Null
 	}

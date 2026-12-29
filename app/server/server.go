@@ -11,7 +11,7 @@ import (
 	"github.com/riyadennis/ingestion-service/business"
 	"github.com/sirupsen/logrus"
 
-	"github.com/riyadennis/ingestion-service/rest"
+	"github.com/riyadennis/ingestion-service/app/rest"
 )
 
 // timeOut 30 seconds to support large file uploads upto 100MP
