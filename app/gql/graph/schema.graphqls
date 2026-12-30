@@ -8,9 +8,26 @@ type File {
     URL: String
     Content: String
 }
+"SearchHit is one passage of a stored document that matched a content search, with a link back to the file it came from."
+type SearchHit {
+    "ObjectName is the generated object name, usable with FetchFile or the REST /files/{name} endpoint."
+    ObjectName: String!
+    "RealName is the original filename the passage came from."
+    RealName: String!
+    "Text is the matching passage itself."
+    Text: String!
+    "ChunkIndex is the 0-based position of the passage within its document."
+    ChunkIndex: Int!
+    "Score is the similarity of the passage to the query; higher is closer."
+    Score: Float!
+    "URL is an absolute link to the REST /files/{name} endpoint for the matched document."
+    URL: String
+}
 "The `Query` type, represents all of the entry points into our object graph."
 type Query {
     FetchFile(Name: String): File
+    "searchFiles returns passages from the caller's own documents ranked by similarity to query. limit defaults to 10 when omitted."
+    searchFiles(query: String!, limit: Int): [SearchHit!]!
 }
 
 "The `Mutation` type, represents all updates we can make to our data."

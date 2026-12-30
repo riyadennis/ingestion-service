@@ -115,7 +115,7 @@ func TestSingleUpload(t *testing.T) {
 	content := []byte("fake image bytes")
 	for _, scenario := range scenarios {
 		t.Run(scenario.name, func(t *testing.T) {
-			resolver := NewResolver(logger, business.NewBucketUpload(scenario.storage, "test"), "http://localhost:8091")
+			resolver := NewResolver(logger, business.NewBucketUpload(scenario.storage, "test"), "http://localhost:8091", nil, nil)
 			upload := graphql.Upload{
 				File:        bytes.NewReader(content),
 				Filename:    "photo.png",
@@ -206,7 +206,7 @@ func TestFetchFile(t *testing.T) {
 	logger := logrus.New()
 	for _, scenario := range scenarios {
 		t.Run(scenario.name, func(t *testing.T) {
-			resolver := NewResolver(logger, business.NewBucketUpload(scenario.storage, "test"), "http://localhost:8091")
+			resolver := NewResolver(logger, business.NewBucketUpload(scenario.storage, "test"), "http://localhost:8091", nil, nil)
 
 			file, err := resolver.Query().FetchFile(context.Background(), scenario.argName)
 

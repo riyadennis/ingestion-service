@@ -15,10 +15,21 @@ processes:
       period_seconds: 5
       failure_threshold: 10
 
+  pgvector:
+    command: docker compose -f zarf/docker-compose.yaml up pgvector
+    readiness_probe:
+      exec:
+        command: docker exec ingestion-pgvector pg_isready -U admin -d ingestion
+      initial_delay_seconds: 5
+      period_seconds: 3
+      failure_threshold: 10
+
   rest-server-ingestion:
     command: go run app/main.go rest-server
     depends_on:
       minio:
+        condition: process_healthy
+      pgvector:
         condition: process_healthy
     readiness_probe:
       http_get:
@@ -32,4 +43,6 @@ processes:
     command: go run app/main.go gql-server
     depends_on:
       minio:
+        condition: process_healthy
+      pgvector:
         condition: process_healthy

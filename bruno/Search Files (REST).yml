@@ -1,0 +1,43 @@
+info:
+  name: Search Files (REST)
+  type: http
+  seq: 10
+
+http:
+  method: POST
+  url: "{{base_url}}/search"
+  body:
+    type: json
+    json: |-
+      {
+        "query": "what is this document about?",
+        "limit": 5
+      }
+  auth:
+    type: bearer
+    token: "{{access_token}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Semantic content search over YOUR OWN uploaded documents (scoped to the
+  caller's userID). Sends {query, limit} as JSON; `limit` is optional and
+  defaults to 10. Returns {query, results:[{objectName, realName, text,
+  chunkIndex, score, url}]} ordered by similarity (higher score = closer). The
+  `url` is a relative /files/{name} link you can open with "Fetch File (REST)".
+
+  Prerequisites:
+  - Run "Get Token (identity)" first (needs a valid Bearer token; 401 otherwise).
+  - The server must have content search enabled: DATABASE_URL set (pgvector) and
+    AWS credentials available for Bedrock. If search is disabled you get 503.
+  - Upload a TEXT-bearing file first — a PDF (application/pdf) or a UTF-8 text
+    file sent as application/octet-stream. Images (jpeg/png) are stored but NOT
+    indexed, so they never appear in results.
+  - Indexing is ASYNCHRONOUS: the upload returns immediately and embedding runs
+    in the background (rate-limited). Wait a few seconds after uploading before
+    searching, especially for large PDFs.

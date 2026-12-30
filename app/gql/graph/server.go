@@ -36,8 +36,9 @@ type Server struct {
 	ShutDown chan os.Signal
 }
 
-func NewServer(logger *logrus.Logger, bu *business.BucketUpload, auth *business.Authenticator, port, fileBaseURL string) *Server {
-	resolver := NewResolver(logger, bu, fileBaseURL)
+func NewServer(logger *logrus.Logger, bu *business.BucketUpload, auth *business.Authenticator,
+	indexer *business.Indexer, searcher *business.Searcher, port, fileBaseURL string) *Server {
+	resolver := NewResolver(logger, bu, fileBaseURL, indexer, searcher)
 	srv := handler.New(generated.NewExecutableSchema(
 		generated.Config{
 			Resolvers: resolver,

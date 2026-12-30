@@ -59,9 +59,15 @@ Packages are layered; dependencies point downward. Respect this when adding code
 - `app/rest/`       — chi router, upload handler, k8s liveness/readiness probes.
 - `business/`   — transport-agnostic core: `FileUpload.Upload`, request parsing
                   (`HandleFormData`/`HandleBinaryData`), filename sanitization,
-                  the `Authenticator` identity module (`identity.go`), and the
-                  identity gRPC client factory (`gRPC.go`).
+                  the `Authenticator` identity module (`identity.go`), the
+                  identity gRPC client factory (`gRPC.go`), and the content-search
+                  pipeline (`extract.go`, `chunk.go`, `index.go`, `search.go`,
+                  with the `Embedder`/`VectorStore` seams in `vector.go`).
 - `storage/`    — thin MinIO config/client wrapper (works with MinIO, S3, GCS, R2).
+- `embedding/`  — `business.Embedder` implementations: Bedrock Titan v2
+                  (`bedrock.go`) and local Ollama (`ollama.go`), selected by `EMBEDDER`.
+- `vector/`     — Postgres + pgvector implementation of `business.VectorStore`,
+                  plus startup migrations (`vector/migrations/`).
 - `foundation/` — shared HTTP response + error envelope types.
 
 Key seam: `business.Storage` is a one-method interface (`FPutObject`) that the
@@ -112,6 +118,41 @@ All config is read from the environment (see `mise.local.toml` for local values)
   `FetchFile` resolver uses it to build `File.URL`, the absolute link to the REST
   `/files/{name}` endpoint. If unset, `File.URL` falls back to a host-relative
   `/files/{name}` path.
+- `DATABASE_URL` — Postgres (with the `pgvector` extension) connection string.
+  **Content search is opt-in: when `DATABASE_URL` is unset, search is disabled
+  and upload/fetch work unchanged.** When set, migrations run on startup.
+- `EMBEDDER` — embedding backend when search is enabled: `bedrock` (default) or
+  `ollama` (local, no AWS account needed — useful for dev). Selected in
+  `app/main.go` via `newEmbedder`.
+- `AWS_REGION`, `BEDROCK_MODEL` (default `amazon.titan-embed-text-v2:0`),
+  `VECTOR_DIM` (default `1024`), `EMBED_RPS` (default `5`) — the Bedrock embedder.
+  Credentials resolve via the standard AWS config chain; do not put AWS keys in
+  `mise.local.toml`. `VECTOR_DIM` must match the `vector(N)` width in
+  `vector/migrations/`.
+- `OLLAMA_URL` (default `http://localhost:11434`), `OLLAMA_MODEL` (default
+  `mxbai-embed-large`) — the Ollama embedder (`EMBEDDER=ollama`). The model MUST
+  output 1024-dim vectors to match the `vector(1024)` column (mxbai-embed-large
+  does; nomic-embed-text at 768 would need a schema change). From a container,
+  set `OLLAMA_URL=http://host.docker.internal:11434` (host's Ollama), not localhost.
+
+## Content search (embeddings + pgvector)
+
+After a successful upload, the file is indexed for semantic search **off the
+request path** (`business.Indexer.IndexAsync`, called from both the REST `Upload`
+handler and the GraphQL `singleUpload` resolver). The indexer re-fetches the
+object via `BucketUpload.Fetch`, extracts text (`business.ExtractText` — PDF +
+UTF-8 text; images/binary are skipped, not errors), chunks it
+(`business.ChunkText`), embeds each chunk with the configured `Embedder`
+(Bedrock or Ollama), and upserts into the
+`chunks` table. Search (`searchFiles` GraphQL query / `POST /search`) embeds the
+query and returns the caller's nearest chunks, **scoped to their `userID`**.
+
+New seams mirror `business.Storage`: `business.Embedder` (impl in `embedding/`,
+Bedrock Titan v2) and `business.VectorStore` (impl in `vector/`, pgx + pgvector).
+Both are injected in `app/main.go`; when search is disabled they are nil and the
+`Indexer`/`Searcher` degrade to no-op / `ErrSearchNotConfigured` via nil-receiver
+methods, so transports never branch on "search off". DB schema changes are **new**
+files in `vector/migrations/` — never edit an existing migration.
 
 ## Testing conventions
 
@@ -124,8 +165,9 @@ All config is read from the environment (see `mise.local.toml` for local values)
 
 - Never hand-edit generated gqlgen files (`app/gql/graph/generated/*`,
   `app/gql/graph/model/models_gen.go`); change `schema.graphqls` and run `make generate`.
-- `graph.Query.FetchFile` is declared in the schema but the resolver still
-  `panic`s with "not implemented" — it is a stub.
+- `graph.Query.searchFiles` is the content-search entry point; keep it and the
+  REST `POST /search` handler behaviour-compatible since both call
+  `business.Searcher`.
 - Add new allowed upload types to `business.AllowedTypes` **and** the
   `generateSafeFilename` extension switch together.
 - Errors returned to clients go through `foundation.ErrorResponse` /

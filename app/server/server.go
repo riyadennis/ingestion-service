@@ -60,8 +60,9 @@ func NewServer(restPort string) (*Server, error) {
 
 // Run registers routes and starts a webserver
 // and waits to receive from shutdown and error channels
-func (s *Server) Run(logger *logrus.Logger, bu *business.BucketUpload, auth *business.Authenticator) error {
-	s.restServer.Handler = rest.LoadRESTEndpoints(logger, bu, auth)
+func (s *Server) Run(logger *logrus.Logger, bu *business.BucketUpload, auth *business.Authenticator,
+	indexer *business.Indexer, searcher *business.Searcher) error {
+	s.restServer.Handler = rest.LoadRESTEndpoints(logger, bu, auth, indexer, searcher)
 	// Start the service
 	go func() {
 		logger.Printf("server running on port %s", s.restServer.Addr)

@@ -17,7 +17,7 @@ func TestNewServer(t *testing.T) {
 	bu := business.NewBucketUpload(&mockStorage{}, "test")
 	auth := business.NewAuthenticator(&mockIdentityClient{userID: "user-1"})
 
-	srv := NewServer(logger, bu, auth, "8081", "http://localhost:8091")
+	srv := NewServer(logger, bu, auth, nil, nil, "8081", "http://localhost:8091")
 
 	assert.NotNil(t, srv)
 	assert.NotNil(t, srv.Server)
@@ -35,7 +35,7 @@ func TestNewRouter(t *testing.T) {
 	// NewServer builds the router internally; reaching it via a served request
 	// keeps the test honest about how the middleware is actually mounted.
 	auth := business.NewAuthenticator(&mockIdentityClient{userID: "user-1"})
-	srv := NewServer(logger, bu, auth, "8081", "http://localhost:8091")
+	srv := NewServer(logger, bu, auth, nil, nil, "8081", "http://localhost:8091")
 
 	scenarios := []struct {
 		name           string

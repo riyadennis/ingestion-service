@@ -39,6 +39,10 @@ func (r *mutationResolver) SingleUpload(ctx context.Context, file graphql.Upload
 		return "", err
 	}
 
+	// Kick off content indexing off the request path. Safe no-op when search is
+	// not configured (Indexer is nil).
+	r.Resolver.Indexer.IndexAsync(objectName, string(userID))
+
 	return objectName, nil
 }
 
@@ -67,6 +71,42 @@ func (r *queryResolver) FetchFile(ctx context.Context, name *string) (*model.Fil
 		URL:      &fileURL,
 		Content:  &fc.Content,
 	}, nil
+}
+
+// SearchFiles is the resolver for the searchFiles field. Auth is enforced
+// globally by NeedsAuthMiddleWare, so the caller's identity is on ctx; the
+// search is scoped to it so a caller only matches their own documents.
+func (r *queryResolver) SearchFiles(ctx context.Context, query string, limit *int) ([]*model.SearchHit, error) {
+	userID, err := business.CallerIDFromContext(ctx)
+	if err != nil {
+		r.Logger.Errorf("unauthorised search request: %v", err)
+		return nil, err
+	}
+
+	lim := 0
+	if limit != nil {
+		lim = *limit
+	}
+
+	hits, err := r.Resolver.Searcher.Search(ctx, string(userID), query, lim)
+	if err != nil {
+		r.Logger.Errorf("search failed: %v", err)
+		return nil, err
+	}
+
+	out := make([]*model.SearchHit, 0, len(hits))
+	for _, h := range hits {
+		url := r.Resolver.FileURL(h.ObjectName)
+		out = append(out, &model.SearchHit{
+			ObjectName: h.ObjectName,
+			RealName:   h.RealName,
+			Text:       h.Text,
+			ChunkIndex: h.ChunkIndex,
+			Score:      float64(h.Score),
+			URL:        &url,
+		})
+	}
+	return out, nil
 }
 
 // Mutation returns generated.MutationResolver implementation.

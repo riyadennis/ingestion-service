@@ -103,7 +103,7 @@ func TestUpload(t *testing.T) {
 	for _, scenario := range scenarios {
 		t.Run(scenario.name, func(t *testing.T) {
 			up := NewUploader(logger, business.NewBucketUpload(scenario.storage, "test"),
-				business.NewAuthenticator(scenario.identityClient))
+				business.NewAuthenticator(scenario.identityClient), nil)
 			w := httptest.NewRecorder()
 			up.Upload(w, scenario.request)
 			data, err := io.ReadAll(w.Result().Body)
