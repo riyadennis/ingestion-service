@@ -85,3 +85,14 @@ func TestExtractTextInvalidPDF(t *testing.T) {
 	_, err := ExtractText("application/pdf", []byte("not a real pdf"))
 	assert.Error(t, err)
 }
+
+// TestExtractTextPDFFixture exercises the PDF happy path: a real PDF is parsed to
+// plain text. sample.pdf in testdata/ contains a single known sentence.
+func TestExtractTextPDFFixture(t *testing.T) {
+	data, err := os.ReadFile("../testdata/sample.pdf")
+	assert.NoError(t, err)
+
+	got, err := ExtractText("application/pdf", data)
+	assert.NoError(t, err)
+	assert.Contains(t, got, "Hello World from ingestion service test fixture.")
+}
