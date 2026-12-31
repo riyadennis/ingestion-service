@@ -18,3 +18,19 @@ type Mutation struct {
 // The `Query` type, represents all of the entry points into our object graph.
 type Query struct {
 }
+
+// SearchHit is one passage of a stored document that matched a content search, with a link back to the file it came from.
+type SearchHit struct {
+	// ObjectName is the generated object name, usable with FetchFile or the REST /files/{name} endpoint.
+	ObjectName string `json:"ObjectName"`
+	// RealName is the original filename the passage came from.
+	RealName string `json:"RealName"`
+	// Text is the matching passage itself.
+	Text string `json:"Text"`
+	// ChunkIndex is the 0-based position of the passage within its document.
+	ChunkIndex int `json:"ChunkIndex"`
+	// Score is the similarity of the passage to the query; higher is closer.
+	Score float64 `json:"Score"`
+	// URL is an absolute link to the REST /files/{name} endpoint for the matched document.
+	URL *string `json:"URL,omitempty"`
+}

@@ -21,13 +21,23 @@ type Resolver struct {
 	// http://localhost:8091). The GraphQL server runs on a different port, so it
 	// can't infer this — it is injected from config. Used to build File.URL.
 	FileBaseURL string
+	// Indexer embeds uploaded files for content search. It may be nil when
+	// search is not configured (DATABASE_URL unset); IndexAsync is a safe no-op
+	// on a nil *Indexer, so the upload resolver calls it unconditionally.
+	Indexer *business.Indexer
+	// Searcher answers content queries. It may be nil when search is not
+	// configured; Search returns ErrSearchNotConfigured on a nil *Searcher.
+	Searcher *business.Searcher
 }
 
-func NewResolver(logger *logrus.Logger, bu *business.BucketUpload, fileBaseURL string) *Resolver {
+func NewResolver(logger *logrus.Logger, bu *business.BucketUpload, fileBaseURL string,
+	indexer *business.Indexer, searcher *business.Searcher) *Resolver {
 	return &Resolver{
 		Uploader:    bu,
 		Logger:      logger,
 		FileBaseURL: fileBaseURL,
+		Indexer:     indexer,
+		Searcher:    searcher,
 	}
 }
 

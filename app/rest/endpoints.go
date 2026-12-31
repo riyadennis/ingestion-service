@@ -23,10 +23,16 @@ const (
 
 	// ReadinessEndPoint is for kubernetes to check when the container is read to accept traffic
 	ReadinessEndPoint = "/readiness"
+
+	// SearchEndpoint runs a content search over the caller's own documents.
+	SearchEndpoint = "/search"
 )
 
-// LoadRESTEndpoints adds REST endpoints to the router
-func LoadRESTEndpoints(logger *logrus.Logger, bu *business.BucketUpload, auth *business.Authenticator) http.Handler {
+// LoadRESTEndpoints adds REST endpoints to the router. indexer and searcher may
+// be nil when content search is not configured; the upload/search handlers
+// degrade gracefully in that case.
+func LoadRESTEndpoints(logger *logrus.Logger, bu *business.BucketUpload, auth *business.Authenticator,
+	indexer *business.Indexer, searcher *business.Searcher) http.Handler {
 	r := chi.NewRouter()
 	// wrap already initialised logger to Chi logger
 	r.Use(middleware.RequestLogger(&middleware.DefaultLogFormatter{Logger: logger}))
@@ -52,9 +58,12 @@ func LoadRESTEndpoints(logger *logrus.Logger, bu *business.BucketUpload, auth *b
 	r.Get(LivenessEndPoint, Liveness)
 	r.Get(ReadinessEndPoint, Ready)
 
-	handler := NewUploader(logger, bu, auth)
+	handler := NewUploader(logger, bu, auth, indexer)
 	r.Post(UploadEndpoint, handler.Upload)
 	r.Get(FetchEndpoint, handler.Fetch)
+
+	searchHandler := NewSearchHandler(logger, auth, searcher)
+	r.Post(SearchEndpoint, searchHandler.Search)
 
 	return r
 }

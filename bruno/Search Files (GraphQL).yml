@@ -1,0 +1,51 @@
+info:
+  name: Search Files (GraphQL)
+  type: graphql
+  seq: 11
+
+graphql:
+  method: POST
+  url: "{{gql_url}}"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    query: |
+      query SearchFiles($query: String!, $limit: Int) {
+        searchFiles(query: $query, limit: $limit) {
+          ObjectName
+          RealName
+          Text
+          ChunkIndex
+          Score
+          URL
+        }
+      }
+    variables: |-
+      {
+        "query": "what is this document about?",
+        "limit": 5
+      }
+  auth:
+    type: bearer
+    token: "{{access_token}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  GraphQL counterpart to "Search Files (REST)". Returns a list of SearchHit
+  (ObjectName, RealName, Text, ChunkIndex, Score, URL), scoped to the caller's
+  own documents. `limit` is optional (defaults to 10). URL is an absolute link
+  to the REST /files/{name} endpoint (built from REST_PUBLIC_URL).
+
+  Same prerequisites as the REST version: a Bearer token ("Get Token"),
+  content search enabled server-side (DATABASE_URL + AWS creds), and a
+  text-bearing file uploaded first (PDF or UTF-8 text as octet-stream; images
+  are not indexed). Indexing is asynchronous — wait a few seconds after upload.
+  If search is disabled, the query returns an error ("content search is not
+  configured").

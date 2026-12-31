@@ -23,13 +23,18 @@ type UploadHandler struct {
 	Uploader *business.BucketUpload
 	Logger   *logrus.Logger
 	auth     *business.Authenticator
+	// indexer embeds uploaded files for content search. May be nil when search
+	// is not configured; IndexAsync is a safe no-op on a nil *Indexer.
+	indexer *business.Indexer
 }
 
-func NewUploader(logger *logrus.Logger, bu *business.BucketUpload, auth *business.Authenticator) *UploadHandler {
+func NewUploader(logger *logrus.Logger, bu *business.BucketUpload, auth *business.Authenticator,
+	indexer *business.Indexer) *UploadHandler {
 	return &UploadHandler{
 		Uploader: bu,
 		Logger:   logger,
 		auth:     auth,
+		indexer:  indexer,
 	}
 }
 
@@ -86,6 +91,10 @@ func (u *UploadHandler) Upload(w http.ResponseWriter, r *http.Request) {
 			errFetchingFile, foundation.InvalidRequest)
 		return
 	}
+
+	// Kick off content indexing off the request path. Safe no-op when search is
+	// not configured (indexer is nil).
+	u.indexer.IndexAsync(objectName, string(userID))
 
 	_ = foundation.JSONResponse(w, http.StatusOK,
 		fmt.Sprintf("file %q uploaded successfully as %q", fu.RealName, objectName), "")
