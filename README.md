@@ -60,6 +60,31 @@ authenticates *before* the resolver runs (in middleware).
 > Diagram source: [`docs/auth-sequence.excalidraw`](docs/auth-sequence.excalidraw) —
 > open in [excalidraw.com](https://excalidraw.com) to edit.
 
+### Content search
+
+Uploaded documents can be made semantically searchable. This is **opt-in** and
+turns on only when `DATABASE_URL` is set (see
+[Content search configuration](#content-search-optional)); with it unset, search
+is disabled and upload/fetch behave exactly as above.
+
+After a successful upload, the file is indexed **off the request path** (so
+upload latency is unaffected):
+
+1. The indexer re-fetches the stored object and extracts its text — PDFs are
+   parsed to plain text, UTF-8 text passes through, and images/binary are
+   skipped (not errors, just not searchable).
+2. The text is split into chunks, each chunk is embedded with the configured
+   backend ([Bedrock Titan v2](https://aws.amazon.com/bedrock/) or a local
+   [Ollama](https://ollama.com) model), and the vectors are upserted into
+   Postgres (`pgvector`).
+
+Searching (`POST /search` or the `searchFiles` GraphQL query) embeds the query
+with the same model and returns the nearest chunks, **scoped to the caller's own
+`userID`** — you only ever match your own documents.
+
+> Why Postgres + `pgvector`, and why both Bedrock and Ollama?
+> See [ADR 0001](docs/adr/0001-content-search-vector-store-and-embedders.md).
+
 ## Configuration
 
 All configuration is read from the environment:
@@ -74,8 +99,30 @@ All configuration is read from the environment:
 | `REST_PORT`           | REST listen port (must be 1024–65535)                     |
 | `GQL_PORT`            | GraphQL listen port                                       |
 | `IDENTITY_URL`        | identity-server gRPC address (e.g. `localhost:8096`)      |
+| `REST_PUBLIC_URL`     | Public base URL of the REST server (e.g. `http://localhost:8091`), read by `gql-server` only. The GraphQL `FetchFile` resolver uses it to build the absolute `File.URL`; if unset, `URL` falls back to a host-relative `/files/{name}` path. |
 
 For local development these are set in `mise.local.toml` (git-ignored).
+
+### Content search (optional)
+
+Content search is **opt-in**: it turns on only when `DATABASE_URL` is set. With
+it unset, search is disabled and upload/fetch work unchanged. When set,
+migrations run on startup.
+
+| Variable         | Description                                                                 |
+|------------------|-----------------------------------------------------------------------------|
+| `DATABASE_URL`   | Postgres (with the `pgvector` extension) connection string. **Enables search.** |
+| `EMBEDDER`       | Embedding backend: `bedrock` (default) or `ollama` (local, no AWS account)  |
+| `AWS_REGION`     | Region for the Bedrock embedder                                             |
+| `BEDROCK_MODEL`  | Bedrock model id (default `amazon.titan-embed-text-v2:0`)                   |
+| `VECTOR_DIM`     | Embedding width (default `1024`); must match the `vector(N)` column in `vector/migrations/` |
+| `EMBED_RPS`      | Bedrock request-per-second rate limit (default `5`)                        |
+| `OLLAMA_URL`     | Ollama endpoint when `EMBEDDER=ollama` (default `http://localhost:11434`)  |
+| `OLLAMA_MODEL`   | Ollama model when `EMBEDDER=ollama` (default `mxbai-embed-large`, 1024-dim) |
+
+Bedrock credentials resolve via the standard AWS config chain — do not put AWS
+keys in `mise.local.toml`. The Ollama model **must** output 1024-dim vectors to
+match the `vector(1024)` column.
 
 ## Running locally
 
@@ -135,13 +182,69 @@ curl -X POST http://localhost:8091/upload \
   -F "file=@cat.png;type=image/png"
 ```
 
+Fetch a stored object by its generated object name. The bytes are streamed back
+with their stored `Content-Type` (so an image renders in a browser). Auth is
+required, as with upload:
+
+```bash
+curl http://localhost:8091/files/<object-name> \
+  -H "Authorization: Bearer <token>"
+```
+
+Content search over your own documents (requires search to be configured):
+
+```bash
+curl -X POST http://localhost:8091/search \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  -d '{"query": "quarterly revenue", "limit": 5}'
+```
+
+The response is `{"query": ..., "results": [{objectName, realName, text,
+chunkIndex, score, url}, ...]}`, where `url` links to the matched document's
+`/files/{name}` endpoint. `limit` defaults to 10. Search returns `503` when it
+is not configured.
+
 Health probes (for Kubernetes): `GET /liveness` and `GET /readiness`.
 
 ### GraphQL
 
+Upload a file (returns the generated object name):
+
 ```graphql
 mutation($file: Upload!) {
-  singleUpload(file: $file)   # returns the generated object name
+  singleUpload(file: $file)
+}
+```
+
+Fetch a stored object's metadata (including an absolute `URL` to its REST
+`/files/{name}` endpoint — see `REST_PUBLIC_URL`):
+
+```graphql
+query {
+  FetchFile(Name: "<object-name>") {
+    Size
+    CreateAt
+    UserID
+    URL
+    Content
+  }
+}
+```
+
+Search your own documents by meaning (requires search to be configured;
+`limit` defaults to 10):
+
+```graphql
+query {
+  searchFiles(query: "quarterly revenue", limit: 5) {
+    objectName
+    realName
+    text
+    chunkIndex
+    score
+    url
+  }
 }
 ```
 
@@ -177,8 +280,10 @@ go test -run TestUpload ./app/rest/   # run a single test
 - **`app/server/`** — REST HTTP server lifecycle (timeouts, graceful shutdown, port validation).
 - **`app/gql/graph/`** — GraphQL server lifecycle + gqlgen code.
 - **`app/rest/`** — chi router, upload handler, liveness/readiness probes.
-- **`business/`** — transport-agnostic core: upload logic, request parsing, auth, gRPC client.
+- **`business/`** — transport-agnostic core: upload logic, request parsing, auth, gRPC client, and the content-search pipeline (extract → chunk → index → search) with the `Embedder`/`VectorStore` seams.
 - **`storage/`** — thin MinIO/S3 config + client wrapper.
+- **`embedding/`** — `business.Embedder` implementations: Bedrock Titan v2 and local Ollama, selected by `EMBEDDER`.
+- **`vector/`** — Postgres + `pgvector` implementation of `business.VectorStore`, plus startup migrations.
 - **`foundation/`** — shared HTTP response + error envelope types.
 
 Requires **Go 1.26+**.
