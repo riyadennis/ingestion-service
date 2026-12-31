@@ -82,6 +82,9 @@ Searching (`POST /search` or the `searchFiles` GraphQL query) embeds the query
 with the same model and returns the nearest chunks, **scoped to the caller's own
 `userID`** — you only ever match your own documents.
 
+> Why Postgres + `pgvector`, and why both Bedrock and Ollama?
+> See [ADR 0001](docs/adr/0001-content-search-vector-store-and-embedders.md).
+
 ## Configuration
 
 All configuration is read from the environment:
