@@ -153,6 +153,16 @@ func TestNewFileContent(t *testing.T) {
 	assert.Equal(t, created, fc.Created)
 }
 
+// TestNewFileContentReadError exercises newFileContent's io.ReadAll error branch
+// (a stored object whose body cannot be streamed back fully). errReader is the
+// shared failing reader declared in data_test.go.
+func TestNewFileContentReadError(t *testing.T) {
+	fc, err := newFileContent(errReader{}, minio.ObjectInfo{})
+
+	assert.Nil(t, fc)
+	assert.EqualError(t, err, "read failed")
+}
+
 func TestMetaValue(t *testing.T) {
 	meta := map[string]string{"Filename": "a.png", "Userid": "user-1"}
 	scenarios := []struct {

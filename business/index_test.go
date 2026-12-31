@@ -56,6 +56,15 @@ func TestIndexerIndex(t *testing.T) {
 			wantUpserts: 0,
 		},
 		{
+			name: "whitespace-only text yields no chunks and no upsert",
+			fc: &FileContent{
+				RealName:    "blank.txt",
+				ContentType: "text/plain",
+				Content:     "   \n\t  ",
+			},
+			wantUpserts: 0,
+		},
+		{
 			name:     "fetch failure propagates",
 			fetchErr: errors.New("boom"),
 			wantErr:  true,
