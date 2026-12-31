@@ -33,3 +33,6 @@ go.work.sum
 
 # CodeGraph index
 .codegraph/
+
+# Claude Code local working files (plans, scratch)
+.claude/
